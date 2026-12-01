@@ -865,7 +865,7 @@ onAuthStateChanged(auth,function(u){ if(u){window.__agReady();}else{window.__agD
     updateTotals();if(short)showToast(short+" row(s) not pasted — line limit reached","err");
   }
   pasteBelow.addEventListener("click",function(e){e.stopPropagation();if(!target||!clip.length||formLocked||free()<=0)return;pasteBelowFn(target);hide()});
-  pasteOver.addEventListener("click",function(e){e.stopPropagation();if(!target||!clip.length||formLocked)return;pasteOverFn(target);hide()});
+  pasteOver.addEventListener("click",function(e){e.stopPropagation();if(!target||!clip.length||formLocked)return;var t=target,n=clip.length;hide();showConfirmModal({title:"Paste over rows?",message:"This overwrites the data in "+n+" row"+(n>1?"s":"")+" starting from the row you clicked.",confirmLabel:"Yes, paste",danger:true}).then(function(ok){if(ok)pasteOverFn(t)})});
   [insAbove,insBelow].forEach(function(b,i){b.addEventListener("click",function(e){e.stopImmediatePropagation();if(!target||formLocked||free()<=0)return;addLineItem(void 0,void 0,void 0,void 0,void 0,i?target.nextElementSibling:target);updateTotals();hide()},true)});
   document.addEventListener("keydown",function(e){
     var t=e.target,tag=t&&t.tagName;if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(t&&t.isContentEditable))return;
@@ -932,6 +932,47 @@ async function confirmSaveEntry(P){
   if(el)el.style.whiteSpace="";
   return ok;
 }
+</script>
+
+<script>
+(function(){
+  /* keep spacer (blank) transport rows blank when data is loaded/restored */
+  var _add=window.addLineItem;
+  window.addLineItem=function(A,e,o,t,n,f){
+    var blank=!(A&&String(A).trim())&&!o&&!(t&&String(t).trim());
+    return _add.call(this,A,blank?"":e,o,t,n,f);
+  };
+  /* second confirmation for other risky buttons */
+  var bypass=false,$=function(i){return document.getElementById(i)};
+  function hasContent(){
+    if(($("area").value||"").trim())return true;
+    return [].some.call(document.querySelectorAll("#lineItems .li-desc,#lineItems .li-amt,#lineItems .li-or,#accommodationItems .ac-amt,#allowanceItems .al-perday,#allowanceItems .al-days"),function(x){return(x.value||"").trim()})||[].some.call(document.querySelectorAll("#allowanceItems .al-name"),function(x){return(x.value||"").trim()});
+  }
+  function dirty(){return savedSignature===null?hasContent():savedSignature!==getFormSignature()}
+  function guard(el,test,opts){
+    if(!el)return;
+    el.addEventListener("click",function(e){
+      if(bypass||!test(e))return;
+      e.stopImmediatePropagation();e.preventDefault();
+      showConfirmModal(opts(e)).then(function(ok){if(!ok)return;bypass=true;try{el.click()}finally{bypass=false}});
+    },true);
+  }
+  var kind=function(){return currentType==="budget"?"request":"liquidation"};
+  var newOpts=function(){return{title:"Start a new form?",message:"You have unsaved changes. Starting a new "+kind()+" will discard them.",confirmLabel:"Yes, discard & start new",danger:true}};
+  ["headerNewBtn","editBannerNew","reqNoNewOpt"].forEach(function(id){guard($(id),dirty,newOpts)});
+  guard($("editBannerEditBtn"),function(){return true},function(){return{title:"Unlock for editing?",message:"This lets you change the saved "+kind()+" #"+editingReqNo+". Remember to review it and confirm when you save.",confirmLabel:"Yes, unlock",danger:false}});
+  guard($("headerRefreshBtn"),function(){return isEditing&&!formLocked&&dirty()},function(){return{title:"Refresh from the sheet?",message:"Refreshing reloads this entry from the sheet and discards your unsaved changes.",confirmLabel:"Yes, refresh",danger:true}});
+  function rowHasData(tr){return[].some.call(tr.querySelectorAll("input:not([readonly]):not([type=hidden]),select"),function(x){var v=(x.value||"").trim();return v&&v!=="0"&&v!=="__other__"})}
+  [["lineItems","transport line"],["allowanceItems","allowance line"],["accommodationItems","accommodation line"]].forEach(function(c){
+    var body=$(c[0]);if(!body)return;
+    body.addEventListener("click",function(e){
+      var b=e.target.closest&&e.target.closest(".del-btn");if(!b||bypass)return;
+      var tr=b.closest("tr");if(!tr||!rowHasData(tr))return;
+      e.stopImmediatePropagation();e.preventDefault();
+      showConfirmModal({title:"Delete this row?",message:"This removes the "+c[1]+" and its data from the form.",confirmLabel:"Yes, delete",danger:true}).then(function(ok){if(!ok)return;bypass=true;try{b.click()}finally{bypass=false}});
+    },true);
+  });
+})();
 </script>
 </body>
 </html>
