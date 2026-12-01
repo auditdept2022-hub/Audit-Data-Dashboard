@@ -816,9 +816,11 @@ onAuthStateChanged(auth,function(u){ if(u){window.__agReady();}else{window.__agD
   var copyBtn=document.getElementById("copyRowBtn"),pasteBelow=document.getElementById("pasteRowBelowBtn"),pasteOver=document.getElementById("pasteRowOverBtn"),insAbove=document.getElementById("insertRowAboveBtn"),insBelow=document.getElementById("insertRowBelowBtn");
   function readRow(r){return{d:r.querySelector(".li-desc").value,m:r.querySelector(".li-mode").value,a:parseNum(r.querySelector(".li-amt").value),o:r.querySelector(".li-or").value,t:r.querySelector(".li-date").value}}
   function syncState(){var lim=atTranspoLimit();pasteBelow.disabled=!copied||lim;pasteOver.disabled=!copied;insAbove.disabled=lim;insBelow.disabled=lim}
-  function show(row,x,y){target=row;window.contextMenuTargetRowRef=row;syncState();menu.classList.add("show");var w=menu.offsetWidth||200,h=menu.offsetHeight||190;if(x+w>innerWidth)x=innerWidth-w-8;if(y+h>innerHeight)y=Math.max(8,innerHeight-h-8);menu.style.left=x+"px";menu.style.top=y+"px"}
-  window.openLineItemMenu=function(row,handle){var r=handle.getBoundingClientRect();show(row,r.left,r.bottom+4)};
-  lineItemsEl.addEventListener("contextmenu",function(){setTimeout(function(){var r=menu.classList.contains("show");if(r)syncState()},0)});
+  document.body.appendChild(menu);menu.style.zIndex="100000";menu.style.maxHeight="calc(100vh - 16px)";menu.style.overflowY="auto";
+  function place(x,y,anchorTop){var w=menu.offsetWidth||220,h=menu.offsetHeight||230,vw=innerWidth,vh=innerHeight;if(x+w>vw-8)x=vw-w-8;if(x<8)x=8;if(y+h>vh-8){var up=anchorTop-h-4;y=up>=8?up:Math.max(8,vh-h-8)}if(y<8)y=8;menu.style.left=x+"px";menu.style.top=y+"px"}
+  function show(row,x,y,anchorTop){target=row;window.contextMenuTargetRowRef=row;syncState();menu.style.left="0px";menu.style.top="0px";menu.classList.add("show");place(x,y,anchorTop==null?y:anchorTop)}
+  window.openLineItemMenu=function(row,handle){var r=handle.getBoundingClientRect();show(row,r.left,r.bottom+4,r.top)};
+  lineItemsEl.addEventListener("contextmenu",function(ev){var cx=ev.clientX,cy=ev.clientY;setTimeout(function(){if(menu.classList.contains("show")){syncState();place(cx,cy,cy)}},0)});
   function hide(){menu.classList.remove("show")}
   copyBtn.addEventListener("click",function(e){e.stopPropagation();if(!target)return;copied=readRow(target);hide();showToast("Row copied","ok")});
   pasteBelow.addEventListener("click",function(e){e.stopPropagation();if(!target||!copied||atTranspoLimit())return;var c=copied;addLineItem(c.d,c.m,c.a,c.o,c.t,target.nextElementSibling);updateTotals();hide()});
