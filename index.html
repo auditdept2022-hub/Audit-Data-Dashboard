@@ -12970,7 +12970,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   "use strict";
   var state = {
     open: false, year: null, layout: null, layoutRows: null, snapshots: [], snapshotId: "", activeSheet: "",
-    cache: Object.create(null), rows: [], page: 0, pageSize:1e9, loading: false,
+    cache: Object.create(null), rows: [], view: "overview", page: 0, pageSize:1e9, loading: false,
     search: "", previousBodyOverflow: ""
   };
   var SHEET_LABELS = {
@@ -12980,8 +12980,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     "DASHBOARDDATA": "Dashboard Metrics",
     "AUDIT REPORT": "Recent Audit Reports",
     "AUDIT FINDINGS": "Audit Findings",
-    "OVERALL DATA": "Overall Data",
-    "RECENT ACTIVITY": "Recent Activity Log (latest 200)"
+    "OVERALL DATA": "Overall Data"
   };
   function byId(id){ return document.getElementById(id); }
   function escapeHtml(value){
@@ -13067,8 +13066,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   function applySnapshotList(list, preferId){
     state.snapshots = Array.isArray(list) ? list : [];
-    // Hide Overall Data in older backups too.
-    state.snapshots.forEach(function(item){ item.sheets = (item.sheets || []).filter(function(name){ return name !== "OVERALL DATA"; }); });
+    // Hide Overall Data and the activity log in older backups too.
+    state.snapshots.forEach(function(item){ item.sheets = (item.sheets || []).filter(function(name){ return name !== "OVERALL DATA" && name !== "RECENT ACTIVITY"; }); });
     if (!state.snapshots.length){
       state.year = null; state.snapshotId = "";
       renderYearOptions(); renderSnapshotOptions();
@@ -13158,64 +13157,217 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     parts.forEach(function(item){ if(item.type !== "literal") part[item.type] = item.value; });
     return part.year + "-" + part.month + "-" + part.day + " " + part.hour + ":" + part.minute + ":" + part.second;
   }
-  function detailLabel(key){
-    var labels = {snapshotId:"Snapshot ID",sourceRows:"Source Rows",copiedItems:"Copied Items",exceptDeviceId:"",deviceId:"",fileId:"",folderId:"",parentId:"",sourceId:"",copyId:"",rowIndex:""};
-    if (Object.prototype.hasOwnProperty.call(labels,key)) return labels[key];
-    return String(key || "").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\s+/g," ").replace(/^\w|\s\w/g,function(match){return match.toUpperCase();}).trim();
-  }
-  function readableActivityDetails(value){
-    if (value == null || value === "") return "";
-    var parsed = value;
-    if (typeof value === "string"){
-      try { parsed = JSON.parse(value); } catch(e) { return value; }
-    }
-    if (!parsed || typeof parsed !== "object") return String(parsed);
-    var items = [];
-    function addDetails(obj, prefix, depth){
-      if (depth > 2 || !obj || typeof obj !== "object") return;
-      Object.keys(obj).forEach(function(key){
-        if (/payload|token|secret|password|authorization|base64|rawjson/i.test(key)) return;
-        var label = prefix ? prefix + " " + detailLabel(key) : detailLabel(key);
-        if (!label) return;
-        var item = obj[key];
-        if (item == null || item === "") return;
-        if (Array.isArray(item)){
-          var arrayText = item.map(function(v){ return v && typeof v === "object" ? Object.keys(v).map(function(k){return detailLabel(k)+": "+String(v[k]);}).join(", ") : String(v); }).filter(Boolean).join(", ");
-          if (arrayText) items.push(label + ": " + arrayText);
-        } else if (typeof item === "object") {
-          addDetails(item, label, depth + 1);
-        } else {
-          var text = typeof item === "boolean" ? (item ? "Yes" : "No") : String(item);
-          if (text.length > 180) text = text.slice(0,177) + "…";
-          items.push(label + ": " + text);
-        }
-      });
-    }
-    if (Array.isArray(parsed)){
-      parsed.forEach(function(item){ if(item && typeof item === "object") addDetails(item,"",0); else if(item != null && item !== "") items.push(String(item)); });
-    } else addDetails(parsed,"",0);
-    return items.slice(0,12).join(" · ");
-  }
   function historyHeaderForColumn(layout, column, position){
     var label = layout.hasHeader ? cellText(layout.head[column]) : "";
     return label || "Field " + (position + 1);
   }
-  function historyDisplayValue(sheetName, header, value){
-    var text = cellText(value);
-    if (!text || sheetName !== "RECENT ACTIVITY") return text;
-    if (/^(date|timestamp)$/i.test(String(header || "").trim())) return formatManilaSheetDate(text);
-    if (/^details$/i.test(String(header || "").trim())) return readableActivityDetails(text);
-    return text;
+  // ---- Overview: turns each saved tab into totals, breakdowns and one clean table ----
+  var DASH = "—";
+  var SKIP_NAMES = /^(|TOTAL|TOTALS|GRAND TOTAL|SUBTOTAL|BRANCH|BRANCHES)$/i;
+  function toNumber(v){ var t = cellText(v).replace(/[,%₱$\s]/g,""); if (t === "") return null; var n = Number(t); return isFinite(n) ? n : null; }
+  function toPercent(v){ var n = toNumber(v); if (n === null) return null; return cellText(v).indexOf("%") < 0 && n > 0 && n <= 2 ? n * 100 : n; }
+  function fmtNum(n){ return n === null ? DASH : Math.round(n).toLocaleString("en-US"); }
+  function fmtPct(n){ return n === null ? DASH : (Math.round(n * 10) / 10) + "%"; }
+  function sumOf(list){ var k = list.filter(function(n){ return n !== null; }); return k.length ? k.reduce(function(a,b){ return a + b; },0) : null; }
+  function avgOf(list){ var k = list.filter(function(n){ return n !== null; }); return k.length ? sumOf(k) / k.length : null; }
+  function show(v){ return cellText(v) || DASH; }
+  function tally(values, limit){
+    var map = Object.create(null), label = Object.create(null);
+    values.forEach(function(v){ var t = cellText(v); if (!t || t === DASH) return; var k = t.toUpperCase(); map[k] = (map[k] || 0) + 1; label[k] = label[k] || t; });
+    return Object.keys(map).map(function(k){ return {label:label[k], value:map[k]}; })
+      .sort(function(a,b){ return b.value - a.value || a.label.localeCompare(b.label); }).slice(0, limit || 8);
+  }
+  function card(label, value, sub){ return {label:label, value:value, sub:sub || ""}; }
+  function panel(title, items){ return {title:title, items:items}; }
+  function dateValue(v){ var t = Date.parse(cellText(v)); return isNaN(t) ? 0 : t; }
+
+  function branchOverview(rows){
+    var hdr = -1;
+    for (var i=0;i<Math.min(20,rows.length);i++) if ((rows[i]||[]).some(function(c){ return cellText(c).toUpperCase() === "BRANCHES"; })){ hdr = i; break; }
+    if (hdr < 0 || typeof buildDashboardHeaderResolver !== "function") return null;
+    var H = buildDashboardHeaderResolver(rows, hdr);
+    var branchCol = H.findLabel(["BRANCHES","BRANCH"]);
+    if (branchCol < 0) return null;
+    var periods = H.discoverPeriods(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"], null);
+    var p = periods[periods.length - 1];
+    var month = p ? p.label : "";
+    function metric(aliases){ return p ? H.find([aliases], null, [p.key, p.label]) : -1; }
+    var col = {
+      accounts: metric(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"]),
+      repo: metric(["NO OF REPO","NUMBER OF REPO","REPO COUNT","NO OF REPOSSESSION"]),
+      rate: metric(["REPO RATE","REPOSSESSION RATE"]),
+      eff: metric(["EFFICIENCY","EFFICIENCY RATE"]),
+      collection: H.findLabel(["COLLECTION STATUS","STATUS"],["COLLECTION"]),
+      sales: H.findLabel(["SALES STATUS","STATUS"],["SALES"]),
+      service: H.findLabel(["SERVICE STATUS","STATUS"],["SERVICE"]),
+      audit: H.findLabel(["NEXT ENGAGEMENT"]),
+      auditor: H.findLabel(["UP NEXT AUDITOR"]),
+      date: H.findLabel(["EXPECTED DATE TO AUDIT"])
+    };
+    var findingCols = [];
+    for (var c=0;c<H.width;c++){
+      var year = cellText(H.leaf[c]).match(/^(?:FY\s*)?(20\d{2})$/i);
+      if (year && /FINDING/i.test(H.path(c).join(" "))) findingCols.push({col:c, year:year[1]});
+    }
+    var list = rows.slice(hdr + 1).filter(function(r){ return !SKIP_NAMES.test(cellText((r||[])[branchCol])); });
+    function at(r, c){ return c >= 0 ? cellText(r[c]) : ""; }
+    var items = list.map(function(r){
+      return {
+        name: at(r,branchCol), audit: at(r,col.audit), auditor: at(r,col.auditor), date: at(r,col.date),
+        accounts: toNumber(at(r,col.accounts)), eff: toPercent(at(r,col.eff)), repo: toNumber(at(r,col.repo)), rate: toPercent(at(r,col.rate)),
+        collection: at(r,col.collection), sales: at(r,col.sales), service: at(r,col.service),
+        findings: findingCols.map(function(f){ return toNumber(r[f.col]); })
+      };
+    });
+    function pick(key){ return items.map(function(x){ return x[key]; }); }
+    var done = items.filter(function(x){ return /DONE/i.test(x.audit); }).length;
+    var due = items.filter(function(x){ return /FOR AUDIT/i.test(x.audit); }).length;
+    var suffix = month ? " (" + month + ")" : "";
+    var cards = [
+      card("Branches", fmtNum(items.length)),
+      card("Audit done", fmtNum(done), due + " for audit · " + (items.length - done - due) + " other"),
+      card("Accounts" + suffix, fmtNum(sumOf(pick("accounts")))),
+      card("Average efficiency" + suffix, fmtPct(avgOf(pick("eff")))),
+      card("Repossessions" + suffix, fmtNum(sumOf(pick("repo"))), "Average repo rate " + fmtPct(avgOf(pick("rate"))))
+    ];
+    var panels = [
+      panel("Collection status", tally(pick("collection"))),
+      panel("Sales status", tally(pick("sales"))),
+      panel("Service status", tally(pick("service"))),
+      panel("Branches per up next auditor", tally(pick("auditor"))),
+      panel("Findings per year", findingCols.map(function(f,i){ return {label:f.year, value:sumOf(items.map(function(x){ return x.findings[i]; })) || 0}; }))
+    ];
+    var columns = ["Branch","Audit status","Up next auditor","Expected audit date","Accounts","Efficiency","Repos","Repo rate","Collection","Sales","Service"]
+      .concat(findingCols.map(function(f){ return "Findings " + f.year; }));
+    var data = items.map(function(x){
+      return [x.name, show(x.audit), show(x.auditor), show(x.date), fmtNum(x.accounts), fmtPct(x.eff), fmtNum(x.repo), fmtPct(x.rate), show(x.collection), show(x.sales), show(x.service)]
+        .concat(x.findings.map(fmtNum));
+    });
+    return {cards:cards, panels:panels, columns:columns, data:data};
+  }
+  function rotationOverview(rows){
+    var items = rows.slice(1).filter(function(r){ return !SKIP_NAMES.test(cellText((r||[])[1])); }).map(function(r){
+      var rounds = [2,4,6,8].map(function(c){ return {auditor:cellText(r[c]), date:cellText(r[c+1])}; }).filter(function(x){ return x.auditor || x.date; });
+      var latest = rounds.slice().sort(function(a,b){ return dateValue(b.date) - dateValue(a.date); })[0] || {};
+      return {name:cellText(r[1]), rounds:rounds, latest:latest, note:cellText(r[10])};
+    }).filter(function(x){ return x.rounds.length; });
+    if (!items.length) return null;
+    var all = [].concat.apply([], items.map(function(x){ return x.rounds; }));
+    return {
+      cards: [card("Branches with rotation history", fmtNum(items.length)), card("Audit rounds recorded", fmtNum(all.length)), card("Auditors", fmtNum(tally(all.map(function(x){ return x.auditor; }),100).length))],
+      panels: [panel("Rounds per auditor", tally(all.map(function(x){ return x.auditor; }))), panel("Latest auditor of each branch", tally(items.map(function(x){ return x.latest.auditor; })))],
+      columns: ["Branch","Latest auditor","Latest audit date","Rounds","Note"],
+      data: items.map(function(x){ return [x.name, show(x.latest.auditor), show(x.latest.date), String(x.rounds.length), show(x.note)]; })
+    };
+  }
+  function emergencyOverview(rows){
+    var cycle = [];
+    for (var i=1;i<rows.length;i++){ var n = cellText((rows[i]||[])[0]); if (!n) break; cycle.push(n); }
+    var history = rows.slice(1).map(function(r){ r = r || []; return [cellText(r[3]),cellText(r[4]),cellText(r[5]),cellText(r[6])]; })
+      .filter(function(x){ return (x[0] || x[1] || x[2]) && x[0].toUpperCase() !== "AUDITOR"; }).reverse();
+    if (!cycle.length && !history.length) return null;
+    return {
+      cards: [card("Current emergency auditor", cycle[0] || DASH), card("Next in line", cycle[1] || DASH), card("Emergency assignments", fmtNum(history.length))],
+      panels: [panel("Assignments per auditor", tally(history.map(function(x){ return x[0]; })))],
+      columns: ["Auditor","Branch","Date","Remark"],
+      data: history.map(function(x){ return x.map(show); })
+    };
+  }
+  function reportOverview(rows){
+    var items = rows.slice(1).map(function(r){ r = r || []; return [cellText(r[0]),cellText(r[1]),cellText(r[2])]; }).filter(function(x){ return x[0]; });
+    if (!items.length) return null;
+    return {
+      cards: [card("Audit reports", fmtNum(items.length)), card("Branches covered", fmtNum(tally(items.map(function(x){ return x[0]; }),10000).length))],
+      panels: [panel("Reports per auditor", tally(items.map(function(x){ return x[1]; })))],
+      columns: ["Branch","Auditor","Remark"],
+      data: items.map(function(x){ return x.map(show); })
+    };
+  }
+  function findingsOverview(rows){
+    var items = rows.slice(1).map(function(r){
+      r = r || [];
+      var year = cellText(r[4]) || (dateValue(r[0]) ? String(new Date(dateValue(r[0])).getFullYear()) : "");
+      return {date:cellText(r[0]), branch:cellText(r[1]), category:cellText(r[2]), finding:cellText(r[3]), year:year};
+    }).filter(function(x){ return x.branch; });
+    if (!items.length) return null;
+    function pick(key){ return items.map(function(x){ return x[key]; }); }
+    var top = tally(pick("category"),1)[0];
+    return {
+      cards: [card("Findings", fmtNum(items.length)), card("Branches with findings", fmtNum(tally(pick("branch"),10000).length)), card("Most common category", top ? top.label : DASH, top ? top.value + " findings" : "")],
+      panels: [panel("By category", tally(pick("category"))), panel("Branches with the most findings", tally(pick("branch"))), panel("By year", tally(pick("year")).sort(function(a,b){ return a.label.localeCompare(b.label); }))],
+      columns: ["Date","Branch","Category","Finding","Year"],
+      data: items.map(function(x){ return [show(x.date), x.branch, show(x.category), show(x.finding), show(x.year)]; })
+    };
+  }
+  var OVERVIEWS = {
+    "AUDIT DATA (FINAL)": branchOverview,
+    "AUDIT ROTATION (FINAL)": rotationOverview,
+    "AUDITORS EMERGENCY": emergencyOverview,
+    "AUDIT REPORT": reportOverview,
+    "AUDIT FINDINGS": findingsOverview
+  };
+  // Returns null when a tab has no known layout; the sheet view is used then.
+  function currentOverview(){
+    var build = OVERVIEWS[state.activeSheet];
+    if (!build) return null;
+    try { var out = build(Array.isArray(state.rows) ? state.rows : []); return out && out.data.length ? out : null; }
+    catch(e){ console.warn("History overview failed for " + state.activeSheet, e); return null; }
+  }
+  function searchRows(data){
+    var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
+    if (!search) return data;
+    return data.filter(function(row){ return row.some(function(v){ return String(v).toLowerCase().indexOf(search) >= 0; }); });
   }
   function historyFilteredRows(layout){
-    var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
-    if (!search) return layout.data;
-    return layout.data.filter(function(row){
-      return layout.cols.some(function(column, position){
-        var header = historyHeaderForColumn(layout,column,position);
-        return historyDisplayValue(state.activeSheet,header,row[column]).toLowerCase().indexOf(search) >= 0;
-      });
+    return searchRows(layout.data.map(function(row){ return layout.cols.map(function(c){ return cellText(row[c]); }); }));
+  }
+  function historyExportTable(){
+    var overview = currentOverview();
+    if (overview && state.view === "overview") return {headers:overview.columns, rows:searchRows(overview.data)};
+    var rows = Array.isArray(state.rows) ? state.rows : [];
+    if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
+    var layout = state.layout;
+    if (!layout || !layout.data.length) return null;
+    return {headers:layout.cols.map(function(c,pos){ return historyHeaderForColumn(layout,c,pos); }), rows:historyFilteredRows(layout)};
+  }
+  function viewSwitchHtml(){
+    return '<span class="dh-switch">' + [["overview","Overview"],["sheet","Full sheet"]].map(function(v){
+      return '<button type="button" data-history-view="' + v[0] + '" class="' + (state.view === v[0] ? "active" : "") + '" aria-pressed="' + (state.view === v[0]) + '">' + v[1] + '</button>';
+    }).join("") + '</span>';
+  }
+  function bindViewSwitch(content){
+    content.querySelectorAll("[data-history-view]").forEach(function(button){
+      button.addEventListener("click",function(){ state.view = button.getAttribute("data-history-view"); renderDashboardHistoryTable(); });
     });
+  }
+  function renderHistoryOverview(content, overview){
+    var title = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
+    var filtered = searchRows(overview.data);
+    var off = filtered.length ? "" : "disabled";
+    var head = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheettitle">' + title + ' — overview</div><div class="dh-actions">' + viewSwitchHtml() +
+      '<button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" ' + off + '>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" ' + off + '>Download CSV</button></div></div></div>';
+    var cards = '<div class="dh-cards">' + overview.cards.map(function(c){
+      return '<div class="dh-card"><span>' + escapeHtml(c.label) + '</span><strong>' + escapeHtml(c.value) + '</strong><small>' + escapeHtml(c.sub) + '</small></div>';
+    }).join("") + '</div>';
+    var panels = '<div class="dh-panels">' + overview.panels.filter(function(p){ return p.items.length; }).map(function(p){
+      var max = Math.max.apply(null, p.items.map(function(i){ return i.value; }).concat([1]));
+      return '<div class="dh-panel"><h4>' + escapeHtml(p.title) + '</h4>' + p.items.map(function(i){
+        return '<div class="dh-bar"><b title="' + escapeHtml(i.label) + '">' + escapeHtml(i.label) + '</b><i><u style="width:' + (i.value / max * 100) + '%"></u></i><em>' + i.value.toLocaleString("en-US") + '</em></div>';
+      }).join("") + '</div>';
+    }).join("") + '</div>';
+    var numeric = overview.columns.map(function(_,i){ return overview.data.every(function(r){ return r[i] === DASH || NUM_RE.test(r[i]); }); });
+    function cls(i){ return (i === 0 ? "dh-stick" : "") + (i && numeric[i] ? " dh-num" : ""); }
+    var table = filtered.length
+      ? '<div id="dashboardHistoryTableWrap" role="region" aria-label="' + title + ' records" tabindex="0"><table id="dashboardHistoryTable"><thead><tr>' +
+        overview.columns.map(function(name,i){ return '<th class="' + cls(i) + '">' + escapeHtml(name) + '</th>'; }).join("") + '</tr></thead><tbody>' +
+        filtered.map(function(row){ return '<tr>' + row.map(function(v,i){ return '<td class="' + cls(i) + '">' + escapeHtml(v) + '</td>'; }).join("") + '</tr>'; }).join("") +
+        '</tbody></table></div>'
+      : '<div class="dh-state"><div><strong>No matching records</strong>Try a shorter search term.</div></div>';
+    var search = String(byId("dashboardHistorySearch").value || "").trim();
+    var foot = '<div id="dashboardHistoryPager"><span>' + (search ? filtered.length + " of " + overview.data.length + " records match. Totals above cover all records." : "All " + overview.data.length + " records shown") + '</span></div>';
+    content.classList.add("dh-ov");
+    content.innerHTML = head + cards + panels + table + foot;
+    bindViewSwitch(content);
   }
   function copyTextFallback(text){
     var field = document.createElement("textarea");
@@ -13234,19 +13386,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   window.copyDashboardHistoryToSheets = async function(){
     if (!state.open) return;
-    var rows = Array.isArray(state.rows) ? state.rows : [];
-    if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
-    var layout = state.layout;
-    if (!layout || !layout.data.length){ notify("There are no records to copy.","info"); return; }
-    var filtered = historyFilteredRows(layout);
-    if (!filtered.length){ notify("There are no matching records to copy.","info"); return; }
-    var output = [layout.cols.map(function(column,position){return historyHeaderForColumn(layout,column,position);})];
-    filtered.forEach(function(row){
-      output.push(layout.cols.map(function(column,position){
-        var header = historyHeaderForColumn(layout,column,position);
-        return historyDisplayValue(state.activeSheet,header,row[column]).replace(/[\t\r\n]+/g," ").trim();
-      }));
-    });
+    var table = historyExportTable();
+    if (!table || !table.rows.length){ notify("There are no records to copy.","info"); return; }
+    var filtered = table.rows;
+    var output = [table.headers].concat(filtered.map(function(row){
+      return row.map(function(value){ return cellText(value).replace(/[\t\r\n]+/g," ").trim(); });
+    }));
     var tsv = output.map(function(row){return row.join("\t");}).join("\n");
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -13266,19 +13411,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   window.downloadDashboardHistoryCsv = function(){
     if (!state.open) return;
-    var rows = Array.isArray(state.rows) ? state.rows : [];
-    if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
-    var layout = state.layout;
-    if (!layout || !layout.data.length){ notify("There are no records to download.","info"); return; }
-    var filtered = historyFilteredRows(layout);
-    if (!filtered.length){ notify("There are no matching records to download.","info"); return; }
-    var output = [layout.cols.map(function(column,position){ return historyHeaderForColumn(layout,column,position); })];
-    filtered.forEach(function(row){
-      output.push(layout.cols.map(function(column,position){
-        var header = historyHeaderForColumn(layout,column,position);
-        return historyDisplayValue(state.activeSheet,header,row[column]).replace(/\r\n?/g,"\n").trim();
-      }));
-    });
+    var table = historyExportTable();
+    if (!table || !table.rows.length){ notify("There are no records to download.","info"); return; }
+    var filtered = table.rows;
+    var output = [table.headers].concat(filtered.map(function(row){
+      return row.map(function(value){ return cellText(value).replace(/\r\n?/g,"\n"); });
+    }));
     var csv = "\uFEFF" + output.map(function(row){ return row.map(csvCell).join(","); }).join("\r\n");
     var sheetSlug = String(state.activeSheet || "history").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"") || "history";
     var stamp = formatManilaSheetDate(new Date()).replace(/[^0-9]/g,"");
@@ -13373,6 +13511,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     if (!state.open) return;
     var rows = Array.isArray(state.rows) ? state.rows : [];
     var content = byId("dashboardHistoryContent");
+    content.classList.remove("dh-ov");
+    var overview = currentOverview();
+    if (overview && state.view === "overview"){ renderHistoryOverview(content, overview); return; }
     if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
     var L = state.layout;
     var sheetTitle = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
@@ -13418,16 +13559,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       return '<tr>' + L.cols.map(function(column,position){
         var cls = (L.numeric[column] ? "dh-num " : "") + (column === L.sticky ? "dh-stick" : "");
         var label = historyHeaderForColumn(L,column,position);
-        var value = historyDisplayValue(state.activeSheet,label,row[column]);
+        var value = row[position];
         return '<td class="' + cls + '" title="' + escapeHtml(value) + '">' + escapeHtml(value) + '</td>';
       }).join("") + '</tr>';
     }).join("");
     var from = filtered.length ? start + 1 : 0;
     var to = Math.min(start + state.pageSize, filtered.length);
-    var note = state.activeSheet === "RECENT ACTIVITY"
-      ? 'Activity dates use Philippine time. Details are shown in a readable format; the original archive remains unchanged.'
-      : 'Use search to narrow this section. Copy and download include all matching records, not only this page.';
-    var sheetHead = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheethead-left"><div class="dh-sheettitle-row"><div class="dh-sheettitle">' + sheetTitle + '</div></div></div><div class="dh-actions"><button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy all matching records as tab-separated data for Google Sheets" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download all matching records in this History section as a CSV file" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div></div>';
+    var sheetHead = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheethead-left"><div class="dh-sheettitle-row"><div class="dh-sheettitle">' + sheetTitle + '</div></div></div><div class="dh-actions">' + (overview ? viewSwitchHtml() : '') + '<button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy all matching records as tab-separated data for Google Sheets" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download all matching records in this History section as a CSV file" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div></div>';
     var tableOrEmpty = filtered.length
       ? '<div id="dashboardHistoryTableWrap" role="region" aria-label="' + sheetTitle + ' records" tabindex="0"><table id="dashboardHistoryTable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>'
       : '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg></div><strong>No matching records</strong>Try a shorter search term or clear the search field.</div></div>';
@@ -13435,6 +13573,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       ? '<div id="dashboardHistoryPager"><span>' + (search ? filtered.length.toLocaleString() + ' of ' + L.data.length.toLocaleString() + ' records match' : 'All ' + L.data.length.toLocaleString() + ' records shown') + '</span></div>'
       : '';
     content.innerHTML = sheetHead + tableOrEmpty + pager;
+    bindViewSwitch(content);
   }
   window.renderDashboardHistoryTable = renderDashboardHistoryTable;
   window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
@@ -13540,5 +13679,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #dashboardHistoryTable tbody tr:nth-child(even) td{background:#f6f9fd}
 #dashboardHistoryTable tbody tr:hover td{background:#e8f0fb}
 #dashboardHistoryPager{padding-top:6px!important;padding-bottom:6px!important}
+#dashboardHistoryContent.dh-ov{overflow:auto}
+#dashboardHistoryContent.dh-ov>*{flex-shrink:0}
+#dashboardHistoryContent.dh-ov #dashboardHistoryTableWrap{flex:0 0 auto;max-height:62vh}
+#dashboardHistoryContent .dh-switch{display:inline-flex;border:1px solid #cfd9e7;border-radius:8px;overflow:hidden;background:#fff}
+#dashboardHistoryContent .dh-switch button{height:30px;padding:0 11px;border:0;background:#fff;color:#536179;font-size:10px;font-weight:850;cursor:pointer}
+#dashboardHistoryContent .dh-switch button.active{background:#17396f;color:#fff}
+.dh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
+.dh-card,.dh-panel{border:1px solid #e1e7f0;border-radius:11px;background:#fff;padding:11px 13px}
+.dh-card span{display:block;font-size:10px;font-weight:800;color:#718096}
+.dh-card strong{display:block;margin-top:3px;font-size:22px;font-weight:850;color:#172b4d;line-height:1.2}
+.dh-card small{display:block;font-size:10px;color:#718096;font-weight:600}
+.dh-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px;align-items:start}
+.dh-panel h4{margin:0 0 7px;font-size:11px;font-weight:850;color:#172b4d}
+.dh-bar{display:grid;grid-template-columns:minmax(80px,1fr) 1.4fr auto;gap:8px;align-items:center;padding:2px 0;font-size:10.5px;color:#475569;font-weight:700}
+.dh-bar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.dh-bar i{display:block;height:7px;border-radius:4px;background:#edf2f8;overflow:hidden}
+.dh-bar i u{display:block;height:100%;background:#2c5ea8}
+.dh-bar em{font-style:normal;text-align:right;color:#172b4d;font-variant-numeric:tabular-nums}
 </style>
 </body></html>
