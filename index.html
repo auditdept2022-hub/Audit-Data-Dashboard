@@ -2379,7 +2379,7 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
           <div class="dh-brand-mark" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></div>
           <div class="min-w-0">
             <div class="dh-title" id="dashboardHistoryTitle">Dashboard History <span class="dh-readonly">READ ONLY</span></div>
-            <div class="dh-subtitle">Live Overall Data from the backend, alongside your saved dashboard backups.</div>
+            <div class="dh-subtitle">Review saved dashboard snapshots. Overall Data is shown only when included in a backup.</div>
           </div>
         </div>
         <button type="button" class="dh-close" onclick="closeDashboardHistory()" aria-label="Close history">×</button>
@@ -2391,7 +2391,47 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
         <label class="dh-field dh-search-field"><span class="dh-field-label">SEARCH RECORDS</span><input id="dashboardHistorySearch" class="dh-search" type="search" placeholder="Search branches or values…" oninput="renderDashboardHistoryTable()" aria-label="Search History records"></label>
       </div>
       <div id="dashboardHistoryTabs" aria-label="Snapshot data sections"></div>
-      <div id="dashboardHistoryContent"><div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"></path></svg></div><strong>Loading dashboard history…</strong>Saved backups will appear here.</div></div></div>
+      <div id="dashboardHistoryContent"><div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"></path></svg></div><strong>Loading dashboard history…</strong>Choose a backup to review the exact data saved at that time.</div></div></div>
+    </div>
+  </section>
+
+  <style id="dashboard-backup-dialog-style">
+    #dashboardBackupDialog{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,18,38,.72);backdrop-filter:blur(5px)}
+    #dashboardBackupDialog.hidden{display:none!important}
+    #dashboardBackupDialog .db-card{width:min(660px,100%);max-height:min(90dvh,820px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #dbe4ef;border-radius:15px;background:#fff;box-shadow:0 24px 70px rgba(2,10,28,.36)}
+    #dashboardBackupDialog .db-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;background:#102544;color:#fff}
+    #dashboardBackupDialog .db-title{font-size:14px;font-weight:850;letter-spacing:-.02em}
+    #dashboardBackupDialog .db-sub{margin-top:3px;color:#c6d4e8;font-size:10px;line-height:1.35}
+    #dashboardBackupDialog .db-close{width:30px;height:30px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:rgba(255,255,255,.1);color:#fff;font-size:19px;cursor:pointer}
+    #dashboardBackupDialog .db-body{min-height:0;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+    #dashboardBackupDialog .db-section{border:1px solid #e2e8f0;border-radius:10px;background:#fbfcfe;padding:9px 10px}
+    #dashboardBackupDialog .db-check{display:flex;align-items:flex-start;gap:8px;min-width:0;color:#1e2f49;font-size:11px;font-weight:800;cursor:pointer}
+    #dashboardBackupDialog .db-check input{width:14px;height:14px;flex:0 0 auto;margin:1px 0 0;accent-color:#214878}
+    #dashboardBackupDialog .db-help{margin:3px 0 0 22px;color:#718096;font-size:9px;line-height:1.35}
+    #dashboardBackupDialog .db-month-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:9px 0 7px}
+    #dashboardBackupDialog .db-month-title{color:#52647d;font-size:9px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
+    #dashboardBackupDialog .db-presets{display:flex;gap:4px;flex-wrap:wrap}
+    #dashboardBackupDialog .db-presets button{height:25px;padding:3px 8px;border:1px solid #dbe4ef;border-radius:6px;background:#fff;color:#365274;font-size:9px;font-weight:800;cursor:pointer}
+    #dashboardBackupDialog .db-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:170px;overflow:auto;padding:1px}
+    #dashboardBackupDialog .db-month{display:flex;align-items:center;gap:6px;min-width:0;padding:6px 7px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;color:#34445d;font-size:10px;font-weight:700;cursor:pointer}
+    #dashboardBackupDialog .db-month input{width:13px;height:13px;flex:0 0 auto;margin:0;accent-color:#214878}
+    #dashboardBackupDialog .db-suboptions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 0 22px;padding-top:7px;border-top:1px solid #e9eef5}
+    #dashboardBackupDialog .db-suboptions .db-check{font-size:10px;font-weight:700;color:#4a5d78}
+    #dashboardBackupDialog .db-warning{padding:8px 9px;border-radius:8px;background:#fff7e8;color:#875b16;font-size:9.5px;line-height:1.45}
+    #dashboardBackupDialog .db-foot{display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:10px 14px;border-top:1px solid #e8edf4;background:#fafbfd}
+    #dashboardBackupDialog .db-btn{height:34px;padding:7px 13px;border:1px solid #d7e0eb;border-radius:8px;background:#fff;color:#42546d;font-size:10px;font-weight:850;cursor:pointer}
+    #dashboardBackupDialog .db-btn.primary{border-color:#17396f;background:#17396f;color:#fff}
+    #dashboardBackupDialog .db-btn:disabled{opacity:.45;cursor:not-allowed}
+    @media(max-width:540px){#dashboardBackupDialog{padding:6px;align-items:flex-end}#dashboardBackupDialog .db-card{max-height:94dvh;border-radius:13px 13px 9px 9px}#dashboardBackupDialog .db-head{padding:11px 12px}#dashboardBackupDialog .db-body{padding:9px;gap:7px}#dashboardBackupDialog .db-month-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:190px}#dashboardBackupDialog .db-foot{padding:8px 9px}#dashboardBackupDialog .db-btn{flex:1}}
+  </style>
+  <section id="dashboardBackupDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dashboardBackupTitle" aria-hidden="true">
+    <div class="db-card">
+      <div class="db-head">
+        <div><div id="dashboardBackupTitle" class="db-title">Create a dashboard backup</div><div class="db-sub">Choose exactly which data and Overall Data months to preserve.</div></div>
+        <button type="button" class="db-close" onclick="closeDashboardBackupDialog()" aria-label="Close backup selector">×</button>
+      </div>
+      <div id="dashboardBackupDialogBody" class="db-body"><div class="db-warning">Loading available Overall Data months…</div></div>
+      <div class="db-foot"><button type="button" class="db-btn" onclick="closeDashboardBackupDialog()">Cancel</button><button id="dashboardBackupConfirmBtn" type="button" class="db-btn primary" onclick="confirmDashboardBackup()" disabled>Save selected backup</button></div>
     </div>
   </section>
 
@@ -12972,12 +13012,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     open: false, year: null, layout: null, layoutRows: null, snapshots: [], snapshotId: "", activeSheet: "",
     cache: Object.create(null), rows: [], view: "cards", page: 0, pageSize:25, loading: false,
     cardModel: null, cardModelRows: null, cardModelSheet: "",
-    liveOverallPayload: null, liveOverallCheckedAt: null, liveLoadToken: 0, overallTab: "collection", overallMonthLimit: "3",
-    backupRequestId: "", search: "", previousBodyOverflow: ""
+    overallSnapshotData: null, overallTab: "collection", overallMonthLimit: "all",
+    backupOptions: null, backupRequestId: "", backupConfigJson: "", search: "", previousBodyOverflow: ""
   };
-  var LIVE_OVERALL_SHEET = "__LIVE_OVERALL_DATA__";
   var SHEET_LABELS = {
-    "__LIVE_OVERALL_DATA__": "Overall Data",
     "AUDIT ROTATION (FINAL)": "Audit Rotation",
     "AUDITORS EMERGENCY": "Emergency Auditor History",
     "DASHBOARDDATA": "Dashboard Metrics",
@@ -13068,31 +13106,31 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     }
     select.disabled = false;
     select.innerHTML = list.map(function(item){
-      var label = formattedDate(item.timestamp) + " · " + (item.backedUpBy || "Unknown user");
+      var monthLabel = item.summary && Array.isArray(item.summary.months) && item.summary.months.length
+        ? " · " + item.summary.months.join(", ") : "";
+      var label = formattedDate(item.timestamp) + monthLabel + " · " + (item.backedUpBy || "Unknown user");
       return '<option value="' + escapeHtml(item.snapshotId) + '">' + escapeHtml(label) + '</option>';
     }).join("");
     select.value = state.snapshotId;
   }
   function applySnapshotList(list, preferId){
     state.snapshots = Array.isArray(list) ? list : [];
-    // The History tab now shows live OVERALL DATA from the backend. It is not
-    // an archived sheet payload and must never be read through archiveRead.
-    // Remove the old Audit & Branch Data tab and any legacy Overall Data copy.
+    // History is snapshot-only. Hide the raw legacy audit layout and internal
+    // settings/metadata payloads; OVERALL DATA appears only when captured.
     state.snapshots.forEach(function(item){
-      var archived = (item.sheets || []).filter(function(name){
-        return name !== "AUDIT DATA (FINAL)" && name !== "OVERALL DATA" && name !== "RECENT ACTIVITY" && name !== "ANALYSIS SETTINGS";
+      item.sheets = (item.sheets || []).filter(function(name){
+        return name !== "AUDIT DATA (FINAL)" && name !== "RECENT ACTIVITY" &&
+          name !== "ANALYSIS SETTINGS" && name !== "__BACKUP_META__";
       });
-      item.sheets = [LIVE_OVERALL_SHEET].concat(archived);
     });
     if (!state.snapshots.length){
-      state.year = null; state.snapshotId = "";
-      state.activeSheet = LIVE_OVERALL_SHEET;
-      state.rows = [];
+      state.year = null; state.snapshotId = ""; state.activeSheet = "";
+      state.rows = []; state.overallSnapshotData = null;
       state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
+      state.cache = Object.create(null);
       renderYearOptions(); renderSnapshotOptions();
-      byId("dashboardHistoryMeta").textContent = "Live backend data";
-      renderHistoryTabs();
-      loadDashboardHistorySheet(LIVE_OVERALL_SHEET);
+      byId("dashboardHistoryMeta").textContent = "No saved backup selected";
+      clearArchiveView("No saved backups yet");
       return;
     }
     var pick = state.snapshots.find(function(item){ return item.snapshotId === preferId; }) || state.snapshots[0];
@@ -13109,22 +13147,21 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   function renderHistoryTabs(){
     var snap = selectedSnapshot();
     var tabs = byId("dashboardHistoryTabs");
-    var names = snap && Array.isArray(snap.sheets) ? snap.sheets.slice() : [LIVE_OVERALL_SHEET];
-    if (names.indexOf(LIVE_OVERALL_SHEET) === -1) names.unshift(LIVE_OVERALL_SHEET);
+    var names = snap && Array.isArray(snap.sheets) ? snap.sheets.slice() : [];
     tabs.innerHTML = names.map(function(name){
       var active = name === state.activeSheet;
       var label = SHEET_LABELS[name] || name;
-      var liveMark = name === LIVE_OVERALL_SHEET ? '<span class="dh-live-tab-mark">LIVE</span>' : '';
-      return '<button type="button" data-history-sheet="' + escapeHtml(name) + '" class="' + (active ? "active" : "") + '">' + escapeHtml(label) + liveMark + '</button>';
+      return '<button type="button" data-history-sheet="' + escapeHtml(name) + '" class="' + (active ? "active" : "") + '">' + escapeHtml(label) + '</button>';
     }).join("");
     tabs.querySelectorAll("[data-history-sheet]").forEach(function(button){
       button.addEventListener("click",function(){ loadDashboardHistorySheet(button.getAttribute("data-history-sheet")); });
     });
   }
   function selectDashboardHistorySnapshot(snapshotId){
-    state.view = "cards"; // History is presented as structured records, never as a spreadsheet grid.
+    state.view = "cards";
     state.snapshotId = String(snapshotId || "");
     state.rows = [];
+    state.overallSnapshotData = null;
     state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
     state.page = 0;
     state.activeSheet = "";
@@ -13135,71 +13172,64 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     renderYearOptions();
     renderSnapshotOptions();
     if (!snap){ clearArchiveView("No saved backups found"); return; }
-    state.activeSheet = LIVE_OVERALL_SHEET;
-    byId("dashboardHistoryMeta").textContent = "Live data · " + formattedDate(new Date());
+    var names = Array.isArray(snap.sheets) ? snap.sheets : [];
+    state.activeSheet = names.indexOf("OVERALL DATA") !== -1 ? "OVERALL DATA" : (names[0] || "");
+    state.overallTab = "collection";
+    state.overallMonthLimit = "all";
+    byId("dashboardHistoryMeta").textContent = "Saved snapshot · " + formattedDate(snap.timestamp) +
+      (snap.summary && snap.summary.months && snap.summary.months.length ? " · " + snap.summary.months.join(", ") : "");
     renderHistoryTabs();
-    loadDashboardHistorySheet(state.activeSheet);
+    if (state.activeSheet) loadDashboardHistorySheet(state.activeSheet);
+    else clearArchiveView("This backup contains no displayable sections");
   }
   window.selectDashboardHistorySnapshot = selectDashboardHistorySnapshot;
   async function loadDashboardHistorySheet(sheetName){
-    var liveOverall = String(sheetName || "") === LIVE_OVERALL_SHEET;
-    if (!state.open || !sheetName || (!liveOverall && !state.snapshotId)) return;
+    if (!state.open || !sheetName || !state.snapshotId) return;
     state.activeSheet = String(sheetName);
     state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
+    state.overallSnapshotData = null;
     state.page = 0;
     state.search = byId("dashboardHistorySearch").value || "";
     renderHistoryTabs();
 
-    if (liveOverall){
-      var liveToken = ++state.liveLoadToken;
-      state.rows = [];
-      state.loading = true;
-      byId("dashboardHistoryMeta").textContent = "Checking live OVERALL DATA…";
-      byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"></path><path d="M8 5v14M16 5v14"></path></svg></div><strong>Loading latest Overall Data…</strong>Reading the current reporting data from the Apps Script backend.</div></div>';
-      try {
-        var liveResult = await archiveRequest("overallData", {live:1});
-        if (!liveResult || !liveResult.success) throw new Error("The Overall Data service did not return a valid dataset.");
-        if (!state.open || liveToken !== state.liveLoadToken || state.activeSheet !== LIVE_OVERALL_SHEET) return;
-        state.liveOverallPayload = liveResult;
-        state.liveOverallCheckedAt = new Date();
+    var cacheKey = snapshotKey(state.snapshotId, state.activeSheet);
+    if (Object.prototype.hasOwnProperty.call(state.cache, cacheKey)){
+      var cached = state.cache[cacheKey];
+      if (cached && cached.__historyOverallSnapshot){
+        state.overallSnapshotData = cached.__historyOverallSnapshot;
         state.rows = [];
-        state.cardModel = historyOverallDataModel(liveResult);
+        state.cardModel = historyOverallDataModel(state.overallSnapshotData);
         state.cardModelRows = state.rows;
-        state.cardModelSheet = LIVE_OVERALL_SHEET;
-        byId("dashboardHistoryMeta").textContent = "Live backend data · checked " + formattedDate(state.liveOverallCheckedAt);
-        renderDashboardHistoryTable();
-      } catch(err){
-        if (!state.open || liveToken !== state.liveLoadToken || state.activeSheet !== LIVE_OVERALL_SHEET) return;
-        if (state.liveOverallPayload && Array.isArray(state.liveOverallPayload.branches)){
-          state.cardModel = historyOverallDataModel(state.liveOverallPayload);
-          state.cardModelRows = state.rows;
-          state.cardModelSheet = LIVE_OVERALL_SHEET;
-          byId("dashboardHistoryMeta").textContent = "Showing last loaded copy · refresh failed";
-          renderDashboardHistoryTable();
-          notify("Could not refresh live Overall Data. Showing the last loaded copy: " + (err && err.message ? err.message : "Please try again."),"error");
-        } else {
-          byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon">!</div><strong>Could not load live Overall Data</strong>' + escapeHtml(err && err.message ? err.message : "Please try again.") + '<div style="margin-top:9px"><button type="button" class="dh-live-refresh" onclick="refreshDashboardHistoryOverall()">Try again</button></div></div></div>';
-        }
-      } finally { if (liveToken === state.liveLoadToken) state.loading = false; }
+        state.cardModelSheet = state.activeSheet;
+      } else {
+        state.rows = Array.isArray(cached) ? cached : [];
+      }
+      renderDashboardHistoryTable();
       return;
     }
 
-    var cacheKey = snapshotKey(state.snapshotId, state.activeSheet);
-    if (Object.prototype.hasOwnProperty.call(state.cache, cacheKey)){
-      state.rows = state.cache[cacheKey];
-      renderDashboardHistoryTable();
-      return;
-    }
     state.loading = true;
-    byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>Loading snapshot data…</strong>' + escapeHtml(SHEET_LABELS[sheetName] || sheetName) + '</div></div>';
+    byId("dashboardHistoryMeta").textContent = "Reading saved snapshot · " + formattedDate((selectedSnapshot()||{}).timestamp);
+    byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>Loading saved backup…</strong>' + escapeHtml(SHEET_LABELS[sheetName] || sheetName) + '</div></div>';
     try {
       var result = await archiveRequest("archiveRead", {year:(selectedSnapshot()||{}).year, snapshotId:state.snapshotId, sheetName:state.activeSheet});
       if (!state.open || result.snapshotId !== state.snapshotId || result.sheetName !== state.activeSheet) return;
-      state.rows = Array.isArray(result.rows) ? result.rows : [];
-      state.cache[cacheKey] = state.rows;
+      if (sheetName === "OVERALL DATA" && result.overallData && result.overallData.__archiveType === "dashboard-overall-data-v1"){
+        state.overallSnapshotData = result.overallData;
+        state.rows = [];
+        state.cache[cacheKey] = {__historyOverallSnapshot:result.overallData};
+        state.cardModel = historyOverallDataModel(result.overallData);
+        state.cardModelRows = state.rows;
+        state.cardModelSheet = state.activeSheet;
+      } else {
+        // Backups made by the older version stored raw OVERALL DATA cells.
+        // Keep them readable as archived values; never substitute live data.
+        state.rows = Array.isArray(result.rows) ? result.rows : [];
+        state.cache[cacheKey] = state.rows;
+      }
       renderDashboardHistoryTable();
     } catch(err){
-      byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon">!</div><strong>Could not load this section</strong>' + escapeHtml(err && err.message ? err.message : "Please try again.") + '</div></div>';
+      byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon">!</div><strong>Could not load this saved section</strong>' + escapeHtml(err && err.message ? err.message : "Please try again.") + '</div></div>';
     } finally { state.loading = false; }
   }
   window.loadDashboardHistorySheet = loadDashboardHistorySheet;
@@ -13519,6 +13549,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var allMonths = Array.isArray(data.months) ? data.months.slice() : [];
     var limit = state.overallMonthLimit === "all" ? allMonths.length : Math.max(1,parseInt(state.overallMonthLimit,10) || 3);
     var months = allMonths.slice(Math.max(0,allMonths.length-limit));
+    var included = data.snapshotMeta && Array.isArray(data.snapshotMeta.sections)
+      ? data.snapshotMeta.sections : ["collection","sales","service"];
+    if (included.indexOf(state.overallTab) === -1) state.overallTab = included[0] || "collection";
     var tab = ["collection","sales","service"].indexOf(state.overallTab) >= 0 ? state.overallTab : "collection";
     var tabLabel = tab === "collection" ? "Collection" : tab === "sales" ? "Sales" : "Service";
     var metrics = tab === "collection" ? (data.collectionMetrics || []) : tab === "sales" ? (data.salesSubLabels || []) : ["Service Value (PHP)"];
@@ -13537,22 +13570,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         });
         if (fields.some(function(field){ return cellText(field.value) !== ""; })) groups.push({label:metric,fields:fields});
       });
-      var record = {title:branch.name,subtitle:tabLabel + " · latest " + months.length + " month(s)",groups:groups,badges:["LIVE"],liveOverall:true};
+      var record = {title:branch.name,subtitle:tabLabel + " · " + months.length + " saved month(s)",groups:groups,badges:["SAVED"],savedOverall:true};
       record._search = historySearchText(record);
       records.push(record);
     });
     var latest = months.length ? months[months.length-1] : "No month data";
-    var generated = data.generatedAt ? formattedDate(data.generatedAt) : "Not available";
+    var savedAt = data.snapshotMeta && data.snapshotMeta.savedAt ? formattedDate(data.snapshotMeta.savedAt) : "Not available";
+    var sectionLabel = included.map(function(x){ return x.charAt(0).toUpperCase()+x.slice(1); }).join(", ");
     return {
       records:records,
       exportHeaders:["Branch","Data Section","Metric","Month","Value"],
       exportRows:exportRows,
       summary:[
         {label:"Branches",value:Number(data.totalBranches || records.length).toLocaleString("en-US")},
-        {label:"Months tracked",value:allMonths.length.toLocaleString("en-US")},
-        {label:"Latest month",value:latest}
+        {label:"Saved months",value:allMonths.length.toLocaleString("en-US")},
+        {label:"Latest saved month",value:latest}
       ],
-      note:"Live from the OVERALL DATA sheet through the Apps Script backend. Payload generated: " + generated + "."
+      note:"Saved Overall Data snapshot. Included sections: " + sectionLabel + ". Captured: " + savedAt + ". Live data is not loaded in History."
     };
   }
   window.setDashboardHistoryOverallTab = function(tab){
@@ -13568,18 +13602,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
     renderDashboardHistoryTable();
   };
-  window.refreshDashboardHistoryOverall = function(){
-    if (!state.open) return;
-    loadDashboardHistorySheet(LIVE_OVERALL_SHEET);
-  };
   function historyCardModel(){
     var rows = Array.isArray(state.rows) ? state.rows : [];
-    if (state.activeSheet === LIVE_OVERALL_SHEET){
-      var liveModel = state.liveOverallPayload ? historyOverallDataModel(state.liveOverallPayload) : {records:[],exportHeaders:["Branch","Data Section","Metric","Month","Value"],exportRows:[],summary:[],note:"Loading live Overall Data…"};
-      liveModel.records = liveModel.records || [];
-      liveModel.records.forEach(function(record){ record._search = record._search || historySearchText(record); });
-      state.cardModel = liveModel; state.cardModelRows = rows; state.cardModelSheet = state.activeSheet;
-      return liveModel;
+    if (state.activeSheet === "OVERALL DATA" && state.overallSnapshotData){
+      var savedModel = historyOverallDataModel(state.overallSnapshotData);
+      savedModel.records = savedModel.records || [];
+      savedModel.records.forEach(function(record){ record._search = record._search || historySearchText(record); });
+      state.cardModel = savedModel; state.cardModelRows = rows; state.cardModelSheet = state.activeSheet;
+      return savedModel;
     }
     if (state.cardModel && state.cardModelRows === rows && state.cardModelSheet === state.activeSheet) return state.cardModel;
     var model = null;
@@ -13657,7 +13687,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       return row.map(function(value){ return cellText(value).replace(/\r\n?/g,"\n"); });
     }));
     var csv = "\uFEFF" + output.map(function(row){ return row.map(csvCell).join(","); }).join("\r\n");
-    var sheetSlug = state.activeSheet === LIVE_OVERALL_SHEET ? "overall_data_live" : (String(state.activeSheet || "history").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"") || "history");
+    var sheetSlug = String(state.activeSheet || "history").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"") || "history";
     var stamp = formatManilaSheetDate(new Date()).replace(/[^0-9]/g,"");
     var filename = "Dashboard_History_" + String(state.year || "backup") + "_" + sheetSlug + "_" + stamp + ".csv";
     try {
@@ -13688,14 +13718,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       return '<section class="dh-record-group"><div class="dh-record-group-title">' + escapeHtml(group.label || "Details") + '</div><div class="dh-facts">' + fields + '</div></section>';
     }).join("");
     var badges = (record.badges || []).map(function(value){ return '<span class="dh-record-badge">' + escapeHtml(value) + '</span>'; }).join("");
-    return '<article class="dh-record-card' + (record.liveOverall ? ' dh-live-overall-card' : '') + '"><div class="dh-record-head"><div class="dh-record-heading-text"><h3>' + escapeHtml(record.title || "Saved record") + '</h3>' + (record.subtitle ? '<p>' + escapeHtml(record.subtitle) + '</p>' : '') + '</div>' + (badges ? '<div class="dh-record-badges">' + badges + '</div>' : '') + '</div><div class="dh-record-body">' + groupsHtml + '</div></article>';
+    return '<article class="dh-record-card' + (record.savedOverall ? ' dh-live-overall-card' : '') + '"><div class="dh-record-head"><div class="dh-record-heading-text"><h3>' + escapeHtml(record.title || "Saved record") + '</h3>' + (record.subtitle ? '<p>' + escapeHtml(record.subtitle) + '</p>' : '') + '</div>' + (badges ? '<div class="dh-record-badges">' + badges + '</div>' : '') + '</div><div class="dh-record-body">' + groupsHtml + '</div></article>';
   }
   function renderDashboardHistoryTable(){
     if (!state.open) return;
     var rows = Array.isArray(state.rows) ? state.rows : [];
     var content = byId("dashboardHistoryContent");
     content.classList.remove("dh-ov");
-    var isLiveOverall = state.activeSheet === LIVE_OVERALL_SHEET;
+    var isOverallSnapshot = state.activeSheet === "OVERALL DATA" && !!state.overallSnapshotData;
     var model = historyCardModel();
     var title = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
     var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
@@ -13705,20 +13735,21 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     state.page = Math.max(0,Math.min(state.page,pageCount-1));
     var start = state.page * state.pageSize;
     var pageRecords = filtered.slice(start,start+state.pageSize);
-    var hasData = rows.some(function(row){ return !historyRowIsEmpty(row); }) || (isLiveOverall && model.records.length > 0);
+    var hasData = rows.some(function(row){ return !historyRowIsEmpty(row); }) || (isOverallSnapshot && model.records.length > 0);
     var actionsEnabled = (model.exportRows || []).length > 0;
     var summary = (model.summary || []).map(function(item){
       return '<span class="dh-summary-chip"><span>' + escapeHtml(item.label) + '</span><strong>' + escapeHtml(item.value) + '</strong></span>';
     }).join("");
     var header = '<div class="dh-history-toolbar"><div class="dh-history-title-wrap"><div class="dh-history-title-line"><h2>' + title + '</h2><span class="dh-record-count">' + (filtered.length ? filtered.length.toLocaleString("en-US") + (search ? ' matches' : ' records') : (hasData ? 'source data' : 'empty')) + '</span>' + (summary ? '<div class="dh-summary-row">' + summary + '</div>' : '') + '</div></div><div class="dh-actions"><button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy the selected records in a clean, labeled format" ' + (actionsEnabled ? '' : 'disabled') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copy</span></button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download this section as CSV" ' + (hasData ? '' : 'disabled') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg><span>CSV</span></button></div></div>';
-    var liveControls = "";
-    if (isLiveOverall){
-      var latestMonths = state.liveOverallPayload && Array.isArray(state.liveOverallPayload.months) ? state.liveOverallPayload.months : [];
-      var latestLabel = latestMonths.length ? latestMonths[latestMonths.length-1] : "No months";
-      var checkedLabel = state.liveOverallCheckedAt ? formattedDate(state.liveOverallCheckedAt) : "Waiting for backend";
-      liveControls = '<div class="dh-overall-live-controls"><div class="dh-overall-view-tabs" role="group" aria-label="Overall Data section">' +
-        [["collection","Collection"],["sales","Sales"],["service","Service"]].map(function(item){ return '<button type="button" class="' + (state.overallTab===item[0]?'active':'') + '" onclick="setDashboardHistoryOverallTab(\'' + item[0] + '\')">' + item[1] + '</button>'; }).join("") +
-        '</div><label class="dh-overall-month-filter"><span>Period</span><select onchange="setDashboardHistoryOverallMonths(this.value)" aria-label="Choose Overall Data period"><option value="3" ' + (state.overallMonthLimit==="3"?'selected':'') + '>Latest 3 months</option><option value="6" ' + (state.overallMonthLimit==="6"?'selected':'') + '>Latest 6 months</option><option value="12" ' + (state.overallMonthLimit==="12"?'selected':'') + '>Latest 12 months</option><option value="all" ' + (state.overallMonthLimit==="all"?'selected':'') + '>All months</option></select></label><span class="dh-overall-live-meta">Latest: <b>' + escapeHtml(latestLabel) + '</b><i>·</i>Checked ' + escapeHtml(checkedLabel) + '</span><button type="button" class="dh-live-refresh" onclick="refreshDashboardHistoryOverall()" title="Refresh from the live Overall Data sheet"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5"></path><path d="M4 17v-5h5"></path><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"></path></svg><span>Refresh</span></button></div>';
+    var snapshotControls = "";
+    if (isOverallSnapshot){
+      var savedData = state.overallSnapshotData || {};
+      var includedSections = savedData.snapshotMeta && Array.isArray(savedData.snapshotMeta.sections) ? savedData.snapshotMeta.sections : ["collection","sales","service"];
+      var sectionLabels = {collection:"Collection",sales:"Sales",service:"Service"};
+      var savedAt = savedData.snapshotMeta && savedData.snapshotMeta.savedAt ? formattedDate(savedData.snapshotMeta.savedAt) : "Saved snapshot";
+      snapshotControls = '<div class="dh-overall-live-controls"><div class="dh-overall-view-tabs" role="group" aria-label="Saved Overall Data section">' +
+        includedSections.map(function(section){ return '<button type="button" class="' + (state.overallTab===section?'active':'') + '" onclick="setDashboardHistoryOverallTab(\'' + section + '\')">' + escapeHtml(sectionLabels[section] || section) + '</button>'; }).join("") +
+        '</div><label class="dh-overall-month-filter"><span>Period</span><select onchange="setDashboardHistoryOverallMonths(this.value)" aria-label="Choose saved Overall Data period"><option value="3" ' + (state.overallMonthLimit==="3"?'selected':'') + '>Latest 3 saved months</option><option value="6" ' + (state.overallMonthLimit==="6"?'selected':'') + '>Latest 6 saved months</option><option value="12" ' + (state.overallMonthLimit==="12"?'selected':'') + '>Latest 12 saved months</option><option value="all" ' + (state.overallMonthLimit==="all"?'selected':'') + '>All saved months</option></select></label><span class="dh-overall-live-meta">Snapshot: <b>' + escapeHtml(savedAt) + '</b></span></div>';
     }
     var rotation = "";
     if (model.rotation && model.rotation.length){
@@ -13733,7 +13764,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var pager = filtered.length > state.pageSize
       ? '<div id="dashboardHistoryPager" class="dh-card-pager"><span>Showing ' + from.toLocaleString("en-US") + '–' + to.toLocaleString("en-US") + ' of ' + filtered.length.toLocaleString("en-US") + (search ? ' matches' : ' records') + '</span><div class="dh-page-controls"><button type="button" onclick="changeDashboardHistoryPage(-1)" ' + (state.page<=0?'disabled':'') + '>Previous</button><span class="dh-page-label">Page ' + (state.page+1) + ' of ' + pageCount + '</span><button type="button" onclick="changeDashboardHistoryPage(1)" ' + (state.page>=pageCount-1?'disabled':'') + '>Next</button></div></div>'
       : (filtered.length ? '<div class="dh-card-pager"><span>' + filtered.length.toLocaleString("en-US") + (search ? ' matching records' : ' records') + '</span></div>' : '');
-    content.innerHTML = header + liveControls + rotation + (cardsHtml || emptyHtml) + pager;
+    content.innerHTML = header + snapshotControls + rotation + (cardsHtml || emptyHtml) + pager;
   }
   window.renderDashboardHistoryTable = renderDashboardHistoryTable;
   window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
@@ -13744,18 +13775,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     modal.classList.remove("hidden");
     modal.setAttribute("aria-hidden","false");
     // Finish a section that was still loading when the window was closed.
-    if (state.activeSheet === LIVE_OVERALL_SHEET) loadDashboardHistorySheet(LIVE_OVERALL_SHEET);
-    else if (state.activeSheet && !Object.prototype.hasOwnProperty.call(state.cache, snapshotKey(state.snapshotId, state.activeSheet))) loadDashboardHistorySheet(state.activeSheet);
+    if (state.activeSheet && !Object.prototype.hasOwnProperty.call(state.cache, snapshotKey(state.snapshotId, state.activeSheet))) loadDashboardHistorySheet(state.activeSheet);
     var ids = function(list){ return (list || []).map(function(item){ return item.snapshotId; }).join("|"); };
     try {
       var result = await archiveRequest("archiveList", {});
       if (state.open && ids(result.snapshots) !== ids(state.snapshots)) applySnapshotList(result.snapshots, "");
     } catch(err){
-      // The live Overall Data service is independent of the archive tabs. Keep
-      // it available even if a saved-history tab cannot be listed right now.
       state.snapshots = []; state.snapshotId = ""; state.rows = []; state.cache = Object.create(null);
+      state.overallSnapshotData = null;
       applySnapshotList([], "");
-      notify("Saved backups could not be listed. Showing live Overall Data instead: " + (err && err.message ? err.message : "Please try again."),"error");
+      notify("Saved backups could not be listed: " + (err && err.message ? err.message : "Please try again."),"error");
     }
   }
   async function openDashboardHistory(){
@@ -13787,9 +13816,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       if (!state.open) return;
       applySnapshotList(result.snapshots, "");
     } catch(err){
-      // Show the live Overall Data tab even when archive listing is unavailable.
       applySnapshotList([], "");
-      notify("Saved backups could not be listed. Showing live Overall Data instead: " + (err && err.message ? err.message : "Please try again."),"error");
+      notify("Saved backups could not be listed: " + (err && err.message ? err.message : "Please try again."),"error");
     }
   }
   window.openDashboardHistory = openDashboardHistory;
@@ -13801,69 +13829,155 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     modal.setAttribute("aria-hidden","true");
     document.body.style.overflow = state.previousBodyOverflow || "";
   };
+  function backupDialog(){ return byId("dashboardBackupDialog"); }
+  function renderBackupOptions(options){
+    state.backupOptions = options || {};
+    var months = Array.isArray(options.months) ? options.months : [];
+    var recent = months.slice(-3);
+    var monthHtml = months.slice().reverse().map(function(month){
+      var checked = recent.indexOf(month) !== -1 ? " checked" : "";
+      return '<label class="db-month"><input type="checkbox" data-backup-month value="' + escapeHtml(month) + '"' + checked + '><span>' + escapeHtml(month) + '</span></label>';
+    }).join("");
+    var performanceAvailable = !!options.hasPerformance;
+    var coreNames = Array.isArray(options.coreSources) ? options.coreSources.length : 6;
+    var body = byId("dashboardBackupDialogBody");
+    body.innerHTML =
+      '<div class="db-section"><label class="db-check"><input id="backupIncludeCore" type="checkbox" checked><span>Core dashboard data <small style="display:block;color:#718096;font-weight:600">' + coreNames + ' operational tabs: schedules, rotation, emergency auditor, metrics, reports and findings.</small></span></label></div>' +
+      '<div class="db-section"><label class="db-check"><input id="backupIncludeOverall" type="checkbox"' + (options.hasOverallData ? ' checked' : ' disabled') + '><span>Overall Data · monthly report snapshot <small style="display:block;color:#718096;font-weight:600">Saved copy only. The History viewer will never load live Overall Data.</small></span></label>' +
+      '<div class="db-suboptions">' +
+      '<label class="db-check"><input type="checkbox" data-backup-section value="collection" checked>Collection</label>' +
+      '<label class="db-check"><input type="checkbox" data-backup-section value="sales" checked>Sales</label>' +
+      '<label class="db-check"><input type="checkbox" data-backup-section value="service" checked>Service</label>' +
+      '</div>' +
+      '<div class="db-month-head"><span class="db-month-title">Select months to include</span><div class="db-presets"><button type="button" data-month-preset="3">Latest 3</button><button type="button" data-month-preset="6">Latest 6</button><button type="button" data-month-preset="all">All</button><button type="button" data-month-preset="none">Clear</button></div></div>' +
+      (months.length ? '<div class="db-month-grid">' + monthHtml + '</div>' : '<div class="db-warning">' + escapeHtml(options.overallDataError || 'No Overall Data months are currently available.') + '</div>') +
+      '</div>' +
+      '<div class="db-section"><label class="db-check"><input id="backupIncludeSettings" type="checkbox" checked><span>Shared Analysis Rules & Manual Settings <small style="display:block;color:#718096;font-weight:600">Captures the shared settings record when the backend can access it.</small></span></label></div>' +
+      '<div class="db-section"><label class="db-check"><input id="backupIncludePerformance" type="checkbox"' + (performanceAvailable ? ' checked' : ' disabled') + '><span>PERFORMANCE shared snapshot <small style="display:block;color:#718096;font-weight:600">' + (performanceAvailable ? 'Include the PERFORMANCE sheet if it is present.' : 'The PERFORMANCE tab is not currently available.') + '</small></span></label></div>' +
+      '<div id="dashboardBackupSelectionWarning" class="db-warning" style="display:none"></div>';
+    body.querySelectorAll('[data-month-preset]').forEach(function(button){
+      button.addEventListener('click',function(){
+        var value = button.getAttribute('data-month-preset');
+        var monthBoxes = Array.prototype.slice.call(body.querySelectorAll('[data-backup-month]'));
+        var toCheck = value === 'all' ? monthBoxes.length : value === 'none' ? 0 : Math.min(parseInt(value,10)||3, monthBoxes.length);
+        monthBoxes.forEach(function(box,index){ box.checked = index < toCheck; });
+        validateBackupDialogSelection();
+      });
+    });
+    body.querySelectorAll('input').forEach(function(input){ input.addEventListener('change',validateBackupDialogSelection); });
+    validateBackupDialogSelection();
+  }
+  function validateBackupDialogSelection(){
+    var dialog = backupDialog();
+    if (!dialog || dialog.classList.contains('hidden')) return;
+    var body = byId('dashboardBackupDialogBody');
+    var includeCore = !!(byId('backupIncludeCore') && byId('backupIncludeCore').checked);
+    var includeOverall = !!(byId('backupIncludeOverall') && byId('backupIncludeOverall').checked);
+    var includeSettings = !!(byId('backupIncludeSettings') && byId('backupIncludeSettings').checked);
+    var includePerformance = !!(byId('backupIncludePerformance') && byId('backupIncludePerformance').checked);
+    var selectedMonths = body ? body.querySelectorAll('[data-backup-month]:checked').length : 0;
+    var selectedSections = body ? body.querySelectorAll('[data-backup-section]:checked').length : 0;
+    var anyGroup = includeCore || includeSettings || includePerformance || includeOverall;
+    var overallValid = !includeOverall || (selectedMonths > 0 && selectedSections > 0);
+    var valid = anyGroup && overallValid;
+    var reason = '';
+    if (!anyGroup) reason = 'Select at least one data group to back up.';
+    else if (includeOverall && !selectedMonths) reason = 'Select at least one month for Overall Data, or turn off Overall Data.';
+    else if (includeOverall && !selectedSections) reason = 'Select Collection, Sales, or Service for Overall Data.';
+    var warning = byId('dashboardBackupSelectionWarning');
+    if (warning){ warning.textContent = reason; warning.style.display = reason ? 'block' : 'none'; }
+    var confirm = byId('dashboardBackupConfirmBtn');
+    if (confirm) confirm.disabled = !valid;
+    return valid;
+  }
+  window.closeDashboardBackupDialog = function(){
+    var dialog = backupDialog();
+    if (!dialog) return;
+    dialog.classList.add('hidden');
+    dialog.setAttribute('aria-hidden','true');
+  };
   window.createDashboardBackup = async function(){
-    var button = byId("dashboardHistoryBackupBtn");
+    var dialog = backupDialog();
+    if (!dialog) return;
+    dialog.classList.remove('hidden');
+    dialog.setAttribute('aria-hidden','false');
+    byId('dashboardBackupDialogBody').innerHTML = '<div class="db-warning">Loading month list and available data sources…</div>';
+    byId('dashboardBackupConfirmBtn').disabled = true;
+    try {
+      var options = await archiveRequest('archiveOptions',{});
+      if (!options || !options.success) throw new Error('The backup options service did not return a valid response.');
+      if (!dialog.classList.contains('hidden')) renderBackupOptions(options);
+    } catch(err){
+      byId('dashboardBackupDialogBody').innerHTML = '<div class="db-warning">Could not load backup options: ' + escapeHtml(err && err.message ? err.message : 'Please try again.') + '</div>';
+      notify('Could not prepare the backup selector. ' + (err && err.message ? err.message : 'Please try again.'),'error');
+    }
+  };
+  window.confirmDashboardBackup = async function(){
+    if (!validateBackupDialogSelection()) return;
+    var body = byId('dashboardBackupDialogBody');
+    var config = {
+      includeCore: !!byId('backupIncludeCore').checked,
+      includeOverall: !!byId('backupIncludeOverall').checked,
+      overallMonths: Array.prototype.slice.call(body.querySelectorAll('[data-backup-month]:checked')).map(function(box){ return box.value; }).reverse(),
+      overallSections: Array.prototype.slice.call(body.querySelectorAll('[data-backup-section]:checked')).map(function(box){ return box.value; }),
+      includeSettings: !!byId('backupIncludeSettings').checked,
+      includePerformance: !!(byId('backupIncludePerformance') && byId('backupIncludePerformance').checked)
+    };
+    var configJson = JSON.stringify(config);
+    if (!state.backupRequestId || state.backupConfigJson !== configJson){
+      state.backupRequestId = 'dhb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,14);
+      state.backupConfigJson = configJson;
+    }
+    window.closeDashboardBackupDialog();
+    var button = byId('dashboardHistoryBackupBtn');
     if (button && button.disabled) return;
-    if (button){ button.disabled = true; button.setAttribute("aria-busy","true"); }
-    var original = button ? button.innerHTML : "";
-    if (button) button.innerHTML = '<span class="inline-flex items-center gap-1.5"><svg class="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"></path></svg><span>Backing up…</span></span>';
-    notify("Creating a verified dashboard backup…", "loading");
-
-    // The same requestId is reused by the transport if it needs to retry.
-    // The server stores the completed result, preventing duplicate snapshots.
-    if (!state.backupRequestId) state.backupRequestId = "dhb-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,14);
-    var requestId = state.backupRequestId;
+    if (button){ button.disabled = true; button.setAttribute('aria-busy','true'); }
+    var original = button ? button.innerHTML : '';
+    if (button) button.innerHTML = '<span class="inline-flex items-center gap-1.5"><svg class="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"></path></svg><span>Saving selected data…</span></span>';
+    notify('Saving your selected dashboard backup…','loading');
     var savedResult = null;
     try {
-      savedResult = await archiveRequest("archiveBackup", {requestId:requestId});
+      savedResult = await archiveRequest('archiveBackup',{requestId:state.backupRequestId,config:configJson});
       if (!savedResult || !savedResult.success || !savedResult.snapshotId || !savedResult.historySheet) {
-        throw new Error(savedResult && savedResult.error ? String(savedResult.error) : "The server did not confirm that the backup was written.");
+        throw new Error(savedResult && savedResult.error ? String(savedResult.error) : 'The server did not confirm that the backup was written.');
       }
-
-      // Keep a pending ID until the server confirms success. A later manual
-      // retry after a lost response will retrieve the same snapshot, not duplicate it.
-      state.backupRequestId = "";
-
-      // From this point onward the backup is confirmed saved. A failure while
-      // refreshing the snapshot list must never be reported as a failed backup.
+      state.backupRequestId = '';
+      state.backupConfigJson = '';
       var captured = Array.isArray(savedResult.sheets) ? savedResult.sheets : [];
-      var totalRows = Number(savedResult.totalSourceRows) || 0;
-      var message = (savedResult.alreadySaved ? "Backup already completed" : "Backup saved") +
-        " to " + savedResult.historySheet + ". " + captured.length +
-        " data sections captured (" + totalRows.toLocaleString("en-US") + " rows).";
-      if (captured.some(function(item){ return item && item.name === "OVERALL DATA"; })) message += " Overall Data included.";
-      if (captured.some(function(item){ return item && item.name === "ANALYSIS SETTINGS"; })) message += " Shared analysis settings included.";
-      if (captured.some(function(item){ return item && item.name === "PERFORMANCE"; })) message += " PERFORMANCE snapshot included.";
-      if (Array.isArray(savedResult.missingSheets) && savedResult.missingSheets.length) {
-        message += " Missing required tabs: " + savedResult.missingSheets.join(", ") + ".";
-      }
-      if (Array.isArray(savedResult.missingOptionalSources) && savedResult.missingOptionalSources.length) {
-        message += " Optional sources not captured: " + savedResult.missingOptionalSources.join(", ") + ".";
-      }
-      notify(message, "success");
-
-      if (state.open) {
+      var selection = savedResult.selection || config;
+      var monthLabel = Array.isArray(selection.months) && selection.months.length ? ' Months: ' + selection.months.join(', ') + '.' : '';
+      var message = (savedResult.alreadySaved ? 'Backup already saved' : 'Backup saved') + ' to ' + savedResult.historySheet + '. ' + captured.length + ' selected data sections captured (' + (Number(savedResult.totalSourceRows)||0).toLocaleString('en-US') + ' rows).' + monthLabel;
+      if (Array.isArray(savedResult.missingSheets) && savedResult.missingSheets.length) message += ' Missing core tabs: ' + savedResult.missingSheets.join(', ') + '.';
+      if (Array.isArray(savedResult.missingOptionalSources) && savedResult.missingOptionalSources.length) message += ' Optional sources unavailable: ' + savedResult.missingOptionalSources.join(', ') + '.';
+      notify(message,'success');
+      if (state.open){
         try {
-          var refreshed = await archiveRequest("archiveList", {});
-          if (!refreshed || !Array.isArray(refreshed.snapshots)) throw new Error("The History list response was incomplete.");
-          if (state.open) applySnapshotList(refreshed.snapshots, savedResult.snapshotId);
-        } catch(refreshErr) {
-          console.warn("Dashboard backup was saved, but the History list did not refresh:", refreshErr);
-          notify("Backup was saved successfully to " + savedResult.historySheet + ". The History list could not refresh; close and reopen Dashboard History to reload it.", "warning");
+          var refreshed = await archiveRequest('archiveList',{});
+          if (!refreshed || !Array.isArray(refreshed.snapshots)) throw new Error('The History list response was incomplete.');
+          if (state.open) applySnapshotList(refreshed.snapshots,savedResult.snapshotId);
+        } catch(refreshErr){
+          console.warn('Backup was saved, but History did not refresh:',refreshErr);
+          notify('Backup was saved successfully. Close and reopen Dashboard History to refresh the saved list.','warning');
         }
       }
     } catch(err){
-      console.error("Dashboard backup failed before the server confirmed the save:", err);
-      notify("Backup was not confirmed. " + (err && err.message ? err.message : "Please try again."), "error");
+      console.error('Dashboard backup failed before the server confirmed the save:',err);
+      notify('Backup was not confirmed. ' + (err && err.message ? err.message : 'Please try again.'),'error');
+      // Keep request ID + config so a retry after a lost response cannot write a duplicate.
     } finally {
-      if (button){ button.disabled = false; button.removeAttribute("aria-busy"); button.innerHTML = original; }
+      if (button){ button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = original; }
     }
   };
   document.addEventListener("keydown",function(event){
+    if (event.key === "Escape" && backupDialog() && !backupDialog().classList.contains("hidden")){
+      event.preventDefault(); window.closeDashboardBackupDialog(); return;
+    }
     if (event.key === "Escape" && state.open){ event.preventDefault(); window.closeDashboardHistory(); }
   });
   var modal = byId("dashboardHistoryModal");
   if (modal) modal.addEventListener("click",function(event){ if (event.target === modal) window.closeDashboardHistory(); });
+  var backupModal = byId("dashboardBackupDialog");
+  if (backupModal) backupModal.addEventListener("click",function(event){ if (event.target === backupModal) window.closeDashboardBackupDialog(); });
 })();
 </script>
 
