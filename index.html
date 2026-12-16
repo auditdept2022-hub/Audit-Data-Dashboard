@@ -2379,7 +2379,7 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
           <div class="dh-brand-mark" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></div>
           <div class="min-w-0">
             <div class="dh-title" id="dashboardHistoryTitle">Dashboard History <span class="dh-readonly">READ ONLY</span></div>
-            <div class="dh-subtitle">Browse saved records in clean, labeled cards without changing live data.</div>
+            <div class="dh-subtitle">Review saved dashboard records in a compact, aligned layout. Live data stays unchanged.</div>
           </div>
         </div>
         <button type="button" class="dh-close" onclick="closeDashboardHistory()" aria-label="Close history">×</button>
@@ -12970,7 +12970,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   "use strict";
   var state = {
     open: false, year: null, layout: null, layoutRows: null, snapshots: [], snapshotId: "", activeSheet: "",
-    cache: Object.create(null), rows: [], view: "cards", page: 0, pageSize:18, loading: false,
+    cache: Object.create(null), rows: [], view: "cards", page: 0, pageSize:25, loading: false,
     cardModel: null, cardModelRows: null, cardModelSheet: "",
     search: "", previousBodyOverflow: ""
   };
@@ -13559,7 +13559,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       return '<section class="dh-record-group"><div class="dh-record-group-title">' + escapeHtml(group.label || "Details") + '</div><div class="dh-facts">' + fields + '</div></section>';
     }).join("");
     var badges = (record.badges || []).map(function(value){ return '<span class="dh-record-badge">' + escapeHtml(value) + '</span>'; }).join("");
-    return '<article class="dh-record-card"><div class="dh-record-head"><div class="dh-record-heading"><span class="dh-record-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"></path><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20"></path><path d="M8 7h8M8 10.5h6"></path></svg></span><div class="dh-record-heading-text"><h3>' + escapeHtml(record.title || "Saved record") + '</h3>' + (record.subtitle ? '<p>' + escapeHtml(record.subtitle) + '</p>' : '') + '</div></div>' + (badges ? '<div class="dh-record-badges">' + badges + '</div>' : '') + '</div>' + groupsHtml + '</article>';
+    return '<article class="dh-record-card"><div class="dh-record-head"><div class="dh-record-heading-text"><h3>' + escapeHtml(record.title || "Saved record") + '</h3>' + (record.subtitle ? '<p>' + escapeHtml(record.subtitle) + '</p>' : '') + '</div>' + (badges ? '<div class="dh-record-badges">' + badges + '</div>' : '') + '</div><div class="dh-record-body">' + groupsHtml + '</div></article>';
   }
   function renderDashboardHistoryTable(){
     if (!state.open) return;
@@ -13692,221 +13692,155 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </script>
 
 <style id="dh-clean">
-#dashboardHistoryModal{padding:8px!important}
-#dashboardHistoryCard{width:100%!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:none!important}
-#dashboardHistoryMeta{display:block!important;min-height:14px!important;color:#64748b!important;font-size:10px!important;line-height:1.25!important}
-#dashboardHistoryTabs{padding-top:8px!important;padding-bottom:8px!important}
-#dashboardHistoryContent .dh-sheethead{padding-top:8px!important;padding-bottom:8px!important}
-#dashboardHistoryTable th,#dashboardHistoryTable td{min-width:72px;padding:6px 12px!important;border-right:1px solid #e3eaf4}
-#dashboardHistoryTable thead th{height:28px!important;box-sizing:border-box;white-space:nowrap;text-align:center!important}
-#dashboardHistoryTable tbody tr:nth-child(even) td{background:#f6f9fd}
-#dashboardHistoryTable tbody tr:hover td{background:#e8f0fb}
-#dashboardHistoryPager{padding-top:6px!important;padding-bottom:6px!important}
-#dashboardHistoryContent.dh-ov{overflow:auto}
-#dashboardHistoryContent.dh-ov>*{flex-shrink:0}
-#dashboardHistoryContent.dh-ov #dashboardHistoryTableWrap{flex:0 0 auto;max-height:62vh}
-#dashboardHistoryContent .dh-switch{display:inline-flex;border:1px solid #cfd9e7;border-radius:8px;overflow:hidden;background:#fff}
-#dashboardHistoryContent .dh-switch button{height:30px;padding:0 11px;border:0;background:#fff;color:#536179;font-size:10px;font-weight:850;cursor:pointer}
-#dashboardHistoryContent .dh-switch button.active{background:#17396f;color:#fff}
-#dashboardHistoryContent .dh-source-banner{flex:0 0 auto;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10px;font-weight:700;line-height:1.35}
-#dashboardHistoryContent .dh-note{margin:0;color:#8491a4;font-size:9.5px;font-weight:600}
-.dh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
-.dh-card,.dh-panel{border:1px solid #e1e7f0;border-radius:11px;background:#fff;padding:11px 13px}
-.dh-card span{display:block;font-size:10px;font-weight:800;color:#718096}
-.dh-card strong{display:block;margin-top:3px;font-size:22px;font-weight:850;color:#172b4d;line-height:1.2}
-.dh-card small{display:block;font-size:10px;color:#718096;font-weight:600}
-.dh-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px;align-items:start}
-.dh-panel h4{margin:0 0 7px;font-size:11px;font-weight:850;color:#172b4d}
-.dh-bar{display:grid;grid-template-columns:minmax(80px,1fr) 1.4fr auto;gap:8px;align-items:center;padding:2px 0;font-size:10.5px;color:#475569;font-weight:700}
-.dh-bar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-.dh-bar i{display:block;height:7px;border-radius:4px;background:#edf2f8;overflow:hidden}
-.dh-bar i u{display:block;height:100%;background:#2c5ea8}
-.dh-bar em{font-style:normal;text-align:right;color:#172b4d;font-variant-numeric:tabular-nums}
-
-/* Dashboard History responsive refinement — scoped to this archive only. */
-#dashboardHistoryModal{padding:22px!important;align-items:center!important;overflow-y:auto!important;overscroll-behavior:contain}
-#dashboardHistoryCard{width:min(1480px,calc(100vw - 44px))!important;height:min(93dvh,1020px)!important;max-height:calc(100dvh - 44px)!important;border:1px solid #d9e2ee!important;border-radius:20px!important;box-shadow:0 28px 90px rgba(2,10,28,.38)!important}
-#dashboardHistoryModal .dh-head{min-height:68px;padding:15px 22px!important;gap:16px}
-#dashboardHistoryModal .dh-title{font-size:17px!important;letter-spacing:-.03em}
-#dashboardHistoryModal .dh-subtitle{font-size:11px!important}
-#dashboardHistoryModal .dh-close{width:38px;height:38px}
-#dashboardHistoryModal .dh-controls{grid-template-columns:145px 112px minmax(300px,1.3fr) minmax(240px,1fr)!important;gap:11px;padding:14px 20px!important}
-#dashboardHistoryModal .dh-field-label{font-size:9px;letter-spacing:.09em}
-#dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{height:40px;border-radius:10px;font-size:12px;padding:8px 11px}
-#dashboardHistoryModal .dh-backup{height:40px;border-radius:10px;font-size:11px;padding:8px 13px}
-#dashboardHistoryMeta{display:block!important;min-height:14px!important;color:#64748b!important;font-size:10px!important;line-height:1.25!important}
-#dashboardHistoryTabs{gap:7px;padding:11px 20px 10px!important;background:#f4f7fb!important}
-#dashboardHistoryTabs button{min-height:34px;padding:8px 12px;border-radius:9px;font-size:10.5px}
-#dashboardHistoryContent{padding:15px 20px 17px!important;gap:11px!important}
-#dashboardHistoryContent .dh-sheethead{padding:2px 0 3px!important}
-#dashboardHistoryContent .dh-sheettitle{font-size:14px!important}
-#dashboardHistoryContent .dh-note{font-size:10px!important;color:#78869a!important}
-#dashboardHistoryContent .dh-actions{gap:8px}
-#dashboardHistoryContent .dh-copy,#dashboardHistoryContent .dh-download{height:35px;padding:7px 12px;border-radius:9px;font-size:10.5px}
-#dashboardHistoryTableWrap{min-height:120px;border:1px solid #dce5f0;border-radius:12px;box-shadow:0 2px 8px rgba(16,37,68,.04);overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
-#dashboardHistoryTable{font-size:11px}
-#dashboardHistoryTable th{height:36px!important;padding:8px 12px!important;background:#edf3fa;color:#3c5271;font-size:10px;letter-spacing:.025em}
-#dashboardHistoryTable th.dh-gh{background:#e3ebf6;color:#234b80;font-size:9px;letter-spacing:.07em}
-#dashboardHistoryTable td{padding:9px 12px!important;line-height:1.45;color:#34445d}
-#dashboardHistoryTable th.dh-stick,#dashboardHistoryTable td.dh-stick{min-width:160px;max-width:230px}
-#dashboardHistoryTable tbody tr:nth-child(even) td{background:#f7f9fc}
-#dashboardHistoryTable tbody tr:hover td{background:#edf5ff}
-#dashboardHistoryPager{min-height:34px;padding:5px 2px 0!important;color:#6c7a90;font-size:10px}
-#dashboardHistoryPager .dh-page-controls{gap:8px}
-#dashboardHistoryPager button{min-height:32px;padding:6px 12px;border-radius:8px;font-size:10px}
-#dashboardHistoryPager .dh-page-label{min-width:88px;font-size:10px}
-#dashboardHistoryContent.dh-ov{overflow:auto;scrollbar-width:thin}
-#dashboardHistoryContent.dh-ov #dashboardHistoryTableWrap{max-height:42vh}
-#dashboardHistoryContent .dh-source-banner{border-color:#dce6f2;background:#f7faff;color:#526783;border-radius:9px;font-size:10px;padding:8px 11px}
-.dh-cards{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
-.dh-card,.dh-panel{border-color:#dfe7f1;border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(16,37,68,.035)}
-.dh-card strong{font-size:23px;letter-spacing:-.02em}
-.dh-panels{grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
-@media(max-width:1100px){
-  #dashboardHistoryModal .dh-controls{grid-template-columns:130px 100px minmax(230px,1fr)!important}
-  #dashboardHistoryModal .dh-search-field{grid-column:2/4}
+/* Compact, aligned Dashboard History workspace. Scoped to this modal only. */
+#dashboardHistoryModal{
+  padding:12px!important;align-items:center!important;justify-content:center!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;background:rgba(8,18,38,.72)!important;
+}
+#dashboardHistoryCard{
+  width:min(1320px,calc(100vw - 24px))!important;height:min(92dvh,900px)!important;
+  max-height:calc(100dvh - 24px)!important;min-height:0!important;border:1px solid #dbe4ef!important;
+  border-radius:15px!important;background:#f6f8fb!important;box-shadow:0 22px 70px rgba(2,10,28,.32)!important;
+}
+#dashboardHistoryModal .dh-head{min-height:58px;padding:10px 15px!important;gap:12px!important}
+#dashboardHistoryModal .dh-brand{gap:9px!important}
+#dashboardHistoryModal .dh-brand-mark{width:32px!important;height:32px!important;border-radius:9px!important}
+#dashboardHistoryModal .dh-title{font-size:14px!important;letter-spacing:-.02em!important}
+#dashboardHistoryModal .dh-subtitle{font-size:9.5px!important;margin-top:2px!important}
+#dashboardHistoryModal .dh-readonly{font-size:8px!important;padding:3px 6px!important}
+#dashboardHistoryModal .dh-close{width:32px!important;height:32px!important;border-radius:8px!important;font-size:20px!important}
+#dashboardHistoryModal .dh-controls{
+  display:grid!important;grid-template-columns:138px 92px minmax(250px,1.2fr) minmax(205px,1fr)!important;
+  grid-template-areas:"backup year snapshot search"!important;align-items:end!important;gap:8px!important;
+  padding:9px 14px 10px!important;background:#fff!important;
+}
+#dashboardHistoryModal .dh-backup{grid-area:backup!important;height:35px!important;padding:6px 10px!important;border-radius:8px!important;font-size:10px!important}
+#dashboardHistoryModal .dh-year-field{grid-area:year!important}
+#dashboardHistoryModal .dh-snapshot-field{grid-area:snapshot!important}
+#dashboardHistoryModal .dh-search-field{grid-area:search!important}
+#dashboardHistoryModal .dh-field{gap:4px!important}
+#dashboardHistoryModal .dh-field-label{font-size:8px!important;letter-spacing:.075em!important}
+#dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{
+  height:35px!important;min-height:35px!important;padding:6px 9px!important;border-radius:8px!important;
+  font-size:10.5px!important;font-weight:650!important;
+}
+#dashboardHistoryMeta{display:block!important;min-height:10px!important;color:#8491a3!important;font-size:8px!important;line-height:1.2!important}
+#dashboardHistoryModal #dashboardHistoryTabs{
+  display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;
+  min-height:43px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:6px 14px!important;
+  border-bottom:1px solid #e4eaf2!important;background:#f5f7fa!important;scrollbar-width:thin!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+#dashboardHistoryModal #dashboardHistoryTabs button{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;
+  min-height:29px!important;padding:6px 10px!important;border:1px solid #dce4ee!important;border-radius:7px!important;
+  background:#fff!important;color:#52647d!important;font-size:9px!important;font-weight:800!important;
+  line-height:1!important;white-space:nowrap!important;box-shadow:none!important;
+}
+#dashboardHistoryModal #dashboardHistoryTabs button.active{
+  border-color:#214878!important;background:#214878!important;color:#fff!important;box-shadow:0 1px 3px rgba(20,55,96,.14)!important;
+}
+#dashboardHistoryModal #dashboardHistoryContent{
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:stretch!important;
+  gap:8px!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;
+  padding:10px 14px 12px!important;background:#f6f8fb!important;scrollbar-width:thin!important;
+  overscroll-behavior:contain!important;
+}
+#dashboardHistoryContent .dh-history-toolbar{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;
+  flex:0 0 auto!important;min-width:0!important;padding:0 0 2px!important;
+}
+#dashboardHistoryContent .dh-history-title-wrap{flex:1 1 auto!important;min-width:0!important}
+#dashboardHistoryContent .dh-history-title-line{display:flex!important;align-items:center!important;gap:7px!important;flex-wrap:wrap!important}
+#dashboardHistoryContent .dh-history-title-line h2{margin:0!important;color:#1b3150!important;font-size:12px!important;font-weight:900!important;line-height:1.2!important}
+#dashboardHistoryContent .dh-record-count{display:inline-flex!important;align-items:center!important;min-height:19px!important;padding:3px 7px!important;border:1px solid #dce5f0!important;border-radius:6px!important;background:#edf3f9!important;color:#496789!important;font-size:8px!important;font-weight:850!important;white-space:nowrap!important}
+#dashboardHistoryContent .dh-history-title-wrap p{margin:3px 0 0!important;color:#8190a3!important;font-size:8.5px!important;line-height:1.3!important;max-width:760px!important}
+#dashboardHistoryContent .dh-history-toolbar .dh-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:0 0 auto!important;flex-wrap:nowrap!important}
+#dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  min-width:104px!important;height:30px!important;padding:5px 9px!important;border-radius:7px!important;font-size:9px!important;
+}
+#dashboardHistoryContent .dh-summary-row{display:flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important;flex-wrap:wrap!important}
+#dashboardHistoryContent .dh-summary-chip{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:24px!important;padding:4px 8px!important;border:1px solid #e1e8f0!important;border-radius:6px!important;background:#fff!important;color:#718097!important;font-size:8.5px!important;font-weight:750!important}
+#dashboardHistoryContent .dh-summary-chip strong{color:#254568!important;font-size:9.5px!important;font-weight:900!important;font-variant-numeric:tabular-nums!important}
+#dashboardHistoryContent .dh-rotation-strip{display:flex!important;align-items:center!important;gap:9px!important;flex:0 0 auto!important;padding:6px 9px!important;border:1px solid #e4e9f0!important;border-radius:8px!important;background:#fff!important}
+#dashboardHistoryContent .dh-rotation-label{color:#78889c!important;font-size:8px!important;font-weight:900!important;letter-spacing:.06em!important;white-space:nowrap!important}
+#dashboardHistoryContent .dh-rotation-people{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:wrap!important;min-width:0!important}
+#dashboardHistoryContent .dh-rotation-person{display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:22px!important;padding:3px 7px!important;border:1px solid #e5eaf1!important;border-radius:5px!important;background:#f8fafc!important;color:#536a85!important;font-size:8.5px!important;font-weight:800!important}
+#dashboardHistoryContent .dh-rotation-person b{display:grid!important;place-items:center!important;width:15px!important;height:15px!important;border-radius:4px!important;background:#e8eef6!important;color:#45678f!important;font-size:8px!important}
+#dashboardHistoryContent .dh-record-grid{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;min-width:0!important;width:100%!important}
+#dashboardHistoryContent .dh-record-card{display:block!important;width:100%!important;min-width:0!important;overflow:hidden!important;border:1px solid #dfe6ef!important;border-radius:8px!important;background:#fff!important;box-shadow:none!important;transition:border-color .12s!important}
+#dashboardHistoryContent .dh-record-card:hover{border-color:#bccbdb!important;box-shadow:none!important;transform:none!important}
+#dashboardHistoryContent .dh-record-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-height:31px!important;padding:6px 10px!important;border-bottom:1px solid #edf1f5!important;background:#f9fbfd!important}
+#dashboardHistoryContent .dh-record-heading-text{display:flex!important;align-items:baseline!important;gap:9px!important;flex:1 1 auto!important;min-width:0!important}
+#dashboardHistoryContent .dh-record-heading-text h3{margin:0!important;color:#203957!important;font-size:10px!important;font-weight:900!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+#dashboardHistoryContent .dh-record-heading-text p{margin:0!important;color:#8290a2!important;font-size:8.5px!important;font-weight:650!important;line-height:1.3!important;overflow-wrap:anywhere!important}
+#dashboardHistoryContent .dh-record-badges{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:4px!important;flex:0 0 auto!important;flex-wrap:wrap!important}
+#dashboardHistoryContent .dh-record-badge{display:inline-flex!important;align-items:center!important;min-height:17px!important;padding:2px 5px!important;border:1px solid #e0e8f1!important;border-radius:4px!important;background:#f3f7fb!important;color:#526e91!important;font-size:7.5px!important;font-weight:850!important;white-space:nowrap!important}
+#dashboardHistoryContent .dh-record-body{display:block!important;min-width:0!important}
+#dashboardHistoryContent .dh-record-group{padding:5px 10px 6px!important}
+#dashboardHistoryContent .dh-record-group+.dh-record-group{border-top:1px solid #edf1f5!important}
+#dashboardHistoryContent .dh-record-group-title{margin:0 0 3px!important;color:#8a97a8!important;font-size:7.5px!important;font-weight:900!important;letter-spacing:.075em!important;line-height:1.2!important;text-transform:uppercase!important}
+#dashboardHistoryContent .dh-facts{display:flex!important;flex-direction:column!important;gap:0!important;min-width:0!important}
+#dashboardHistoryContent .dh-fact{display:grid!important;grid-template-columns:minmax(125px,180px) minmax(0,1fr)!important;align-items:start!important;gap:10px!important;min-width:0!important;min-height:22px!important;padding:4px 0!important;border-bottom:1px solid #f0f3f7!important;background:transparent!important}
+#dashboardHistoryContent .dh-fact:last-child{border-bottom:0!important}
+#dashboardHistoryContent .dh-fact-label{display:block!important;min-width:0!important;color:#8290a2!important;font-size:8.5px!important;font-weight:750!important;line-height:1.3!important;overflow-wrap:anywhere!important}
+#dashboardHistoryContent .dh-fact-value{display:block!important;min-width:0!important;color:#30465f!important;font-size:9px!important;font-weight:750!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important}
+#dashboardHistoryContent .dh-card-pager{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;flex:0 0 auto!important;padding:2px 1px 0!important;color:#7a889b!important;font-size:8.5px!important;font-weight:750!important}
+#dashboardHistoryContent .dh-card-pager .dh-page-controls{display:flex!important;align-items:center!important;gap:6px!important}
+#dashboardHistoryContent .dh-card-pager button{min-height:27px!important;padding:4px 9px!important;border:1px solid #dce4ee!important;border-radius:6px!important;background:#fff!important;color:#405d80!important;font-size:8.5px!important;font-weight:850!important}
+#dashboardHistoryContent .dh-card-pager button:disabled{opacity:.4!important;cursor:not-allowed!important}
+#dashboardHistoryContent .dh-card-pager .dh-page-label{min-width:72px!important;text-align:center!important;color:#5d6f86!important;font-variant-numeric:tabular-nums!important}
+#dashboardHistoryContent .dh-state{flex:1 0 160px!important;min-height:160px!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:18px!important;border:1px dashed #dbe4ed!important;border-radius:9px!important;background:#fff!important;color:#7b899b!important;text-align:center!important;font-size:9.5px!important;line-height:1.45!important}
+#dashboardHistoryContent .dh-state-card{max-width:390px!important}
+#dashboardHistoryContent .dh-state strong{display:block!important;margin-bottom:3px!important;color:#29415e!important;font-size:11px!important;font-weight:900!important}
+#dashboardHistoryContent .dh-state-icon{width:30px!important;height:30px!important;margin:0 auto 7px!important;border:1px solid #e2e8f0!important;border-radius:8px!important;background:#f8fafc!important;color:#6680a5!important}
+/* Keep old table styles inactive even if stale markup is ever retained. */
+#dashboardHistoryContent #dashboardHistoryTableWrap{display:none!important}
+@media(max-width:1000px){
+  #dashboardHistoryModal .dh-controls{grid-template-columns:128px 90px minmax(180px,1fr)!important;grid-template-areas:"backup year snapshot" "search search search"!important}
 }
 @media(max-width:760px){
-  #dashboardHistoryModal{padding:0!important;align-items:stretch!important;background:rgba(8,18,38,.76)!important;backdrop-filter:blur(4px)}
+  #dashboardHistoryModal{padding:0!important;align-items:stretch!important;background:rgba(8,18,38,.76)!important}
   #dashboardHistoryCard{width:100%!important;height:100dvh!important;max-height:100dvh!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
-  #dashboardHistoryModal .dh-head{min-height:64px;padding:calc(11px + env(safe-area-inset-top,0px)) 13px 11px!important;gap:10px}
-  #dashboardHistoryModal .dh-brand{gap:9px}
-  #dashboardHistoryModal .dh-brand-mark{width:33px;height:33px;border-radius:10px}
-  #dashboardHistoryModal .dh-title{font-size:14px!important}
-  #dashboardHistoryModal .dh-subtitle{font-size:9.5px!important;line-height:1.3}
-  #dashboardHistoryModal .dh-close{width:36px;height:36px}
-  #dashboardHistoryModal .dh-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"year backup" "snapshot snapshot" "search search";gap:8px;padding:10px 12px 11px!important}
-  #dashboardHistoryModal .dh-backup{grid-area:backup;width:100%;height:38px;justify-content:center}
-  #dashboardHistoryModal .dh-year-field{grid-area:year;min-width:0}
-  #dashboardHistoryModal .dh-snapshot-field{grid-area:snapshot;min-width:0}
-  #dashboardHistoryModal .dh-search-field{grid-area:search;min-width:0}
-  #dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{height:39px;min-width:0;font-size:16px!important;border-radius:9px;padding:8px 10px}
-  #dashboardHistoryModal .dh-field-label{font-size:8.5px;margin-bottom:1px}
-  #dashboardHistoryMeta{font-size:9px!important;white-space:normal;min-height:12px!important;max-height:25px;overflow:hidden}
-  #dashboardHistoryTabs{padding:8px 11px!important;gap:6px;min-height:48px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-  #dashboardHistoryTabs button{min-height:35px;padding:8px 10px;font-size:10px;scroll-snap-align:start}
-  #dashboardHistoryContent{padding:10px 11px calc(12px + env(safe-area-inset-bottom,0px))!important;gap:9px!important}
-  #dashboardHistoryContent .dh-sheethead{padding:0!important}
-  #dashboardHistoryContent .dh-sheethead-top{display:flex;flex-direction:column;align-items:stretch;gap:8px}
-  #dashboardHistoryContent .dh-sheethead-left{gap:4px}
-  #dashboardHistoryContent .dh-sheettitle{font-size:12.5px!important}
-  #dashboardHistoryContent .dh-note{font-size:9px!important;line-height:1.35}
-  #dashboardHistoryContent .dh-actions{display:flex;width:100%;justify-content:stretch;gap:6px;flex-wrap:wrap}
-  #dashboardHistoryContent .dh-copy,#dashboardHistoryContent .dh-download{flex:1 1 0;min-width:0;height:36px;padding:7px 8px;font-size:10px;white-space:nowrap}
-  #dashboardHistoryContent .dh-switch{flex:1 1 100%;display:flex;width:100%;height:34px}
-  #dashboardHistoryContent .dh-switch button{flex:1 1 50%;height:32px;font-size:10px}
-  #dashboardHistoryTableWrap{min-height:100px;border-radius:10px;overflow:auto;max-width:100%;-webkit-overflow-scrolling:touch;scrollbar-gutter:auto}
-  #dashboardHistoryTable{font-size:10px;min-width:max-content}
-  #dashboardHistoryTable th{height:32px!important;min-width:74px;padding:7px 9px!important;font-size:9px}
-  #dashboardHistoryTable th.dh-gh{height:28px!important;padding:5px 7px!important;font-size:8px}
-  #dashboardHistoryTable td{min-width:74px;max-width:190px;padding:7px 9px!important;font-size:10px;line-height:1.35}
-  #dashboardHistoryTable th.dh-stick,#dashboardHistoryTable td.dh-stick{min-width:122px;max-width:155px}
-  #dashboardHistoryPager{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:5px 1px calc(3px + env(safe-area-inset-bottom,0px))!important;font-size:9px}
-  #dashboardHistoryPager .dh-page-controls{display:grid;grid-template-columns:1fr auto 1fr;gap:7px;width:100%}
-  #dashboardHistoryPager button{height:34px;font-size:10px}
-  #dashboardHistoryPager .dh-page-label{min-width:75px;font-size:9px}
-  #dashboardHistoryContent.dh-ov{overflow:auto;gap:9px}
-  #dashboardHistoryContent.dh-ov #dashboardHistoryTableWrap{max-height:38vh;flex:0 0 auto}
-  .dh-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  .dh-card,.dh-panel{min-width:0;padding:9px 10px;border-radius:10px}
-  .dh-card span{font-size:9px;line-height:1.3}
-  .dh-card strong{font-size:19px;overflow-wrap:anywhere}
-  .dh-card small{font-size:9px;line-height:1.3}
-  .dh-panels{grid-template-columns:minmax(0,1fr);gap:7px}
-  .dh-panel h4{font-size:10px}
-  .dh-bar{grid-template-columns:minmax(72px,1fr) minmax(50px,1.2fr) auto;gap:6px;font-size:9px}
-  #dashboardHistoryContent .dh-source-banner{font-size:9px;padding:7px 9px}
+  #dashboardHistoryModal .dh-head{min-height:55px!important;padding:calc(8px + env(safe-area-inset-top,0px)) 11px 8px!important;gap:8px!important}
+  #dashboardHistoryModal .dh-brand{gap:7px!important}
+  #dashboardHistoryModal .dh-brand-mark{width:29px!important;height:29px!important}
+  #dashboardHistoryModal .dh-title{font-size:12px!important}
+  #dashboardHistoryModal .dh-subtitle{font-size:8px!important;line-height:1.25!important}
+  #dashboardHistoryModal .dh-close{width:30px!important;height:30px!important}
+  #dashboardHistoryModal .dh-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"year backup" "snapshot snapshot" "search search"!important;gap:6px!important;padding:7px 10px 8px!important}
+  #dashboardHistoryModal .dh-backup{height:33px!important;width:100%!important;justify-content:center!important;font-size:9px!important}
+  #dashboardHistoryModal .dh-field-label{font-size:7.5px!important}
+  #dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{height:32px!important;min-height:32px!important;padding:5px 8px!important;font-size:10px!important}
+  #dashboardHistoryMeta{min-height:0!important;font-size:7.5px!important}
+  #dashboardHistoryModal #dashboardHistoryTabs{min-height:38px!important;padding:5px 9px!important;gap:5px!important}
+  #dashboardHistoryModal #dashboardHistoryTabs button{min-height:27px!important;padding:5px 8px!important;font-size:8px!important}
+  #dashboardHistoryModal #dashboardHistoryContent{gap:7px!important;padding:8px 9px calc(10px + env(safe-area-inset-bottom,0px))!important}
+  #dashboardHistoryContent .dh-history-toolbar{align-items:flex-start!important;flex-direction:column!important;gap:6px!important}
+  #dashboardHistoryContent .dh-history-toolbar .dh-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;gap:6px!important}
+  #dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{width:100%!important;min-width:0!important;height:29px!important;font-size:8.5px!important}
+  #dashboardHistoryContent .dh-history-title-line h2{font-size:11px!important}
+  #dashboardHistoryContent .dh-history-title-wrap p{font-size:8px!important}
+  #dashboardHistoryContent .dh-record-grid{gap:5px!important}
+  #dashboardHistoryContent .dh-record-head{align-items:flex-start!important;padding:6px 8px!important}
+  #dashboardHistoryContent .dh-record-heading-text{align-items:flex-start!important;flex-direction:column!important;gap:2px!important}
+  #dashboardHistoryContent .dh-record-heading-text h3{font-size:9.5px!important}
+  #dashboardHistoryContent .dh-record-heading-text p{font-size:7.8px!important}
+  #dashboardHistoryContent .dh-record-group{padding:5px 8px!important}
+  #dashboardHistoryContent .dh-fact{grid-template-columns:minmax(100px,112px) minmax(0,1fr)!important;gap:7px!important;padding:4px 0!important}
+  #dashboardHistoryContent .dh-fact-label{font-size:9px!important}
+  #dashboardHistoryContent .dh-fact-value{font-size:9.5px!important}
+  #dashboardHistoryContent .dh-rotation-strip{align-items:flex-start!important;flex-direction:column!important;gap:5px!important;padding:6px 8px!important}
+  #dashboardHistoryContent .dh-card-pager{align-items:stretch!important;flex-direction:column!important;gap:6px!important;padding-bottom:2px!important}
+  #dashboardHistoryContent .dh-card-pager .dh-page-controls{display:grid!important;grid-template-columns:1fr auto 1fr!important;width:100%!important}
+  #dashboardHistoryContent .dh-card-pager button{min-height:31px!important}
 }
-@media(max-width:380px){
-  #dashboardHistoryModal .dh-head{padding-left:10px!important;padding-right:10px!important}
-  #dashboardHistoryModal .dh-readonly{display:none}
-  #dashboardHistoryModal .dh-controls{padding-left:10px!important;padding-right:10px!important}
-  #dashboardHistoryContent{padding-left:8px!important;padding-right:8px!important}
-  #dashboardHistoryContent .dh-copy,#dashboardHistoryContent .dh-download{font-size:9px;padding-left:5px;padding-right:5px}
-  #dashboardHistoryTable th.dh-stick,#dashboardHistoryTable td.dh-stick{min-width:110px;max-width:130px}
-  .dh-cards{grid-template-columns:1fr 1fr}
+@media(max-width:360px){
+  #dashboardHistoryModal .dh-readonly{display:none!important}
+  #dashboardHistoryContent .dh-fact{grid-template-columns:minmax(88px,104px) minmax(0,1fr)!important;gap:6px!important}
+  #dashboardHistoryContent .dh-fact-label{font-size:8.5px!important}
+  #dashboardHistoryContent .dh-fact-value{font-size:9px!important}
 }
-@media(hover:none){
-  #dashboardHistoryTabs button:hover,#dashboardHistoryContent .dh-copy:hover,#dashboardHistoryContent .dh-download:hover{transform:none}
-  #dashboardHistoryTable tbody tr:hover td{background:inherit}
-}
-
-/* Dashboard History — structured record cards; no spreadsheet grid UI. */
-#dashboardHistoryModal #dashboardHistoryTabs{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:12px 20px!important;background:#f5f8fc!important;border-bottom:1px solid #e2e9f2!important;scrollbar-width:thin!important;scrollbar-color:#b8c7da transparent!important}
-#dashboardHistoryModal #dashboardHistoryTabs button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-height:36px!important;padding:8px 14px!important;border:1px solid #d8e2ef!important;border-radius:999px!important;background:#fff!important;color:#53657d!important;font-size:10.5px!important;font-weight:800!important;line-height:1!important;white-space:nowrap!important;box-shadow:0 1px 2px rgba(22,45,79,.04)!important;transition:background .16s,border-color .16s,color .16s,box-shadow .16s!important}
-#dashboardHistoryModal #dashboardHistoryTabs button.active{background:#17396f!important;border-color:#17396f!important;color:#fff!important;box-shadow:0 3px 10px rgba(23,57,111,.18)!important}
-#dashboardHistoryModal #dashboardHistoryContent{display:flex!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;align-items:stretch!important;padding:17px 20px 20px!important;gap:14px!important;background:#f7f9fc!important;scrollbar-width:thin!important;overscroll-behavior:contain!important}
-#dashboardHistoryContent .dh-history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:0 0 auto;min-width:0;padding:1px 1px 4px}
-#dashboardHistoryContent .dh-history-title-wrap{min-width:0;flex:1 1 auto}
-#dashboardHistoryContent .dh-history-title-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#dashboardHistoryContent .dh-history-title-line h2{margin:0;color:#152b4c;font-size:16px;font-weight:900;letter-spacing:-.025em;line-height:1.2}
-#dashboardHistoryContent .dh-record-count{display:inline-flex;align-items:center;min-height:23px;padding:4px 9px;border:1px solid #dbe5f1;border-radius:999px;background:#edf3fa;color:#395b88;font-size:9.5px;font-weight:850;white-space:nowrap}
-#dashboardHistoryContent .dh-history-title-wrap p{margin:5px 0 0;color:#78879b;font-size:10px;font-weight:550;line-height:1.4;max-width:760px}
-#dashboardHistoryContent .dh-history-toolbar .dh-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;flex-wrap:nowrap}
-#dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{height:36px;min-width:118px;padding:8px 12px;border-radius:9px;font-size:10px;font-weight:850}
-#dashboardHistoryContent .dh-summary-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
-#dashboardHistoryContent .dh-summary-chip{display:inline-flex;align-items:center;gap:9px;min-height:31px;padding:6px 10px;border:1px solid #e0e8f2;border-radius:9px;background:#fff;color:#6c7d94;font-size:9.5px;font-weight:750}
-#dashboardHistoryContent .dh-summary-chip strong{color:#18385f;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
-#dashboardHistoryContent .dh-rotation-strip{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding:10px 12px;border:1px solid #eadfdb;border-radius:12px;background:linear-gradient(105deg,#fff9f6,#fff)}
-#dashboardHistoryContent .dh-rotation-label{color:#9b5b4a;font-size:9px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
-#dashboardHistoryContent .dh-rotation-people{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
-#dashboardHistoryContent .dh-rotation-person{display:inline-flex;align-items:center;gap:6px;min-height:27px;padding:4px 9px;border:1px solid #f1d9d1;border-radius:999px;background:#fff;color:#6e493f;font-size:10px;font-weight:800}
-#dashboardHistoryContent .dh-rotation-person b{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f7e6e0;color:#985e4e;font-size:9px}
-#dashboardHistoryContent .dh-record-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start;gap:13px;flex:0 0 auto;min-width:0}
-#dashboardHistoryContent .dh-record-card{min-width:0;overflow:hidden;border:1px solid #dfe7f1;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(20,45,78,.045);transition:border-color .16s,box-shadow .16s,transform .16s}
-#dashboardHistoryContent .dh-record-card:hover{border-color:#bdcfe5;box-shadow:0 7px 18px rgba(20,45,78,.08);transform:translateY(-1px)}
-#dashboardHistoryContent .dh-record-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px 11px;border-bottom:1px solid #edf1f6;background:linear-gradient(180deg,#fff,#fbfcfe)}
-#dashboardHistoryContent .dh-record-heading{display:flex;align-items:center;gap:10px;min-width:0}
-#dashboardHistoryContent .dh-record-mark{display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto;border:1px solid #dce7f4;border-radius:10px;background:#f1f6fc;color:#315b91}
-#dashboardHistoryContent .dh-record-mark svg{width:17px;height:17px}
-#dashboardHistoryContent .dh-record-heading-text{min-width:0}
-#dashboardHistoryContent .dh-record-heading h3{margin:0;overflow-wrap:anywhere;color:#1b3151;font-size:12px;font-weight:900;line-height:1.25}
-#dashboardHistoryContent .dh-record-heading p{margin:3px 0 0;overflow-wrap:anywhere;color:#8290a3;font-size:9.5px;font-weight:650;line-height:1.3}
-#dashboardHistoryContent .dh-record-badges{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
-#dashboardHistoryContent .dh-record-badge{display:inline-flex;align-items:center;min-height:21px;padding:4px 7px;border:1px solid #dce8f3;border-radius:999px;background:#f2f7fc;color:#48688e;font-size:8.5px;font-weight:850;white-space:nowrap}
-#dashboardHistoryContent .dh-record-group{padding:11px 13px 12px}
-#dashboardHistoryContent .dh-record-group+.dh-record-group{border-top:1px solid #eef2f7}
-#dashboardHistoryContent .dh-record-group-title{margin:0 0 8px;color:#8290a3;font-size:8.5px;font-weight:900;letter-spacing:.09em;line-height:1.2;text-transform:uppercase}
-#dashboardHistoryContent .dh-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-#dashboardHistoryContent .dh-fact{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:53px;padding:8px 9px;border:1px solid #edf1f6;border-radius:9px;background:#f9fbfd}
-#dashboardHistoryContent .dh-fact-wide{grid-column:1/-1;align-items:flex-start}
-#dashboardHistoryContent .dh-fact-label{color:#8491a3;font-size:8.5px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
-#dashboardHistoryContent .dh-fact-value{color:#263d5e;font-size:10.5px;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:normal}
-#dashboardHistoryContent .dh-card-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:4px 2px 0;color:#718097;font-size:9.5px;font-weight:750}
-#dashboardHistoryContent .dh-card-pager .dh-page-controls{display:flex;align-items:center;gap:8px}
-#dashboardHistoryContent .dh-card-pager button{min-height:32px;padding:6px 12px;border:1px solid #d7e1ed;border-radius:8px;background:#fff;color:#34527c;font-size:9.5px;font-weight:850}
-#dashboardHistoryContent .dh-card-pager button:disabled{opacity:.4;cursor:not-allowed}
-#dashboardHistoryContent .dh-card-pager .dh-page-label{min-width:82px;text-align:center;color:#53657e;font-variant-numeric:tabular-nums}
-#dashboardHistoryContent .dh-state{flex:1 0 220px;min-height:220px;border:1px dashed #d6e0ec;border-radius:14px;background:#fff}
-#dashboardHistoryContent .dh-state-card{max-width:440px}
-@media(max-width:1000px){#dashboardHistoryContent .dh-history-toolbar{align-items:flex-start;flex-direction:column}#dashboardHistoryContent .dh-history-toolbar .dh-actions{width:100%;justify-content:flex-start}}
-@media(max-width:760px){
-  #dashboardHistoryModal #dashboardHistoryTabs{padding:9px 12px!important;gap:7px!important;min-height:48px!important;scroll-snap-type:x proximity!important;-webkit-overflow-scrolling:touch!important}
-  #dashboardHistoryModal #dashboardHistoryTabs button{min-height:35px!important;padding:8px 12px!important;font-size:10px!important;scroll-snap-align:start!important}
-  #dashboardHistoryModal #dashboardHistoryContent{padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px))!important;gap:11px!important}
-  #dashboardHistoryContent .dh-history-title-line h2{font-size:14px}
-  #dashboardHistoryContent .dh-history-title-wrap p{font-size:9.5px}
-  #dashboardHistoryContent .dh-history-toolbar .dh-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  #dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{width:100%;min-width:0;height:37px;padding:8px 7px;font-size:9.5px}
-  #dashboardHistoryContent .dh-record-grid{grid-template-columns:minmax(0,1fr);gap:9px}
-  #dashboardHistoryContent .dh-record-card{border-radius:12px}
-  #dashboardHistoryContent .dh-record-head{padding:11px 11px 9px}
-  #dashboardHistoryContent .dh-record-group{padding:9px 10px 10px}
-  #dashboardHistoryContent .dh-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  #dashboardHistoryContent .dh-fact{min-height:49px;padding:7px 8px}
-  #dashboardHistoryContent .dh-fact-label{font-size:8px}
-  #dashboardHistoryContent .dh-fact-value{font-size:10px}
-  #dashboardHistoryContent .dh-rotation-strip{align-items:flex-start;flex-direction:column;gap:8px;padding:9px 10px}
-  #dashboardHistoryContent .dh-card-pager{align-items:stretch;flex-direction:column;gap:8px;padding-bottom:2px}
-  #dashboardHistoryContent .dh-card-pager .dh-page-controls{display:grid;grid-template-columns:1fr auto 1fr;width:100%}
-  #dashboardHistoryContent .dh-card-pager button{min-height:35px}
-}
-@media(max-width:380px){
-  #dashboardHistoryContent .dh-facts{grid-template-columns:minmax(0,1fr)}
-  #dashboardHistoryContent .dh-fact-wide{grid-column:auto}
-  #dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{font-size:9px}
-}
-@media(hover:none){#dashboardHistoryContent .dh-record-card:hover{transform:none;box-shadow:0 2px 8px rgba(20,45,78,.045)}}
-
 </style>
 </body></html>
