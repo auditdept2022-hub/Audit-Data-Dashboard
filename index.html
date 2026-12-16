@@ -13067,6 +13067,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   function applySnapshotList(list, preferId){
     state.snapshots = Array.isArray(list) ? list : [];
+    // Hide Overall Data in older backups too.
+    state.snapshots.forEach(function(item){ item.sheets = (item.sheets || []).filter(function(name){ return name !== "OVERALL DATA"; }); });
     if (!state.snapshots.length){
       state.year = null; state.snapshotId = "";
       renderYearOptions(); renderSnapshotOptions();
