@@ -2379,7 +2379,7 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
           <div class="dh-brand-mark" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></div>
           <div class="min-w-0">
             <div class="dh-title" id="dashboardHistoryTitle">Dashboard History <span class="dh-readonly">READ ONLY</span></div>
-            <div class="dh-subtitle">Review saved dashboard snapshots without changing live data.</div>
+            <div class="dh-subtitle">Browse saved records in clean, labeled cards without changing live data.</div>
           </div>
         </div>
         <button type="button" class="dh-close" onclick="closeDashboardHistory()" aria-label="Close history">×</button>
@@ -12970,7 +12970,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   "use strict";
   var state = {
     open: false, year: null, layout: null, layoutRows: null, snapshots: [], snapshotId: "", activeSheet: "",
-    cache: Object.create(null), rows: [], view: "sheet", page: 0, pageSize:40, loading: false,
+    cache: Object.create(null), rows: [], view: "cards", page: 0, pageSize:18, loading: false,
+    cardModel: null, cardModelRows: null, cardModelSheet: "",
     search: "", previousBodyOverflow: ""
   };
   var SHEET_LABELS = {
@@ -13105,9 +13106,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     });
   }
   function selectDashboardHistorySnapshot(snapshotId){
-    state.view = "sheet"; // Always start a newly selected backup in the exact source-sheet view.
+    state.view = "cards"; // History is presented as structured records, never as a spreadsheet grid.
     state.snapshotId = String(snapshotId || "");
     state.rows = [];
+    state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
     state.page = 0;
     state.activeSheet = "";
     state.search = "";
@@ -13127,6 +13129,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   async function loadDashboardHistorySheet(sheetName){
     if (!state.open || !state.snapshotId || !sheetName) return;
     state.activeSheet = String(sheetName);
+    state.cardModel = null; state.cardModelRows = null; state.cardModelSheet = "";
     state.page = 0;
     state.search = byId("dashboardHistorySearch").value || "";
     renderHistoryTabs();
@@ -13149,11 +13152,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     } finally { state.loading = false; }
   }
   window.loadDashboardHistorySheet = loadDashboardHistorySheet;
-  function columnLabel(index){
-    var out = ""; var n = index + 1;
-    while (n > 0){ var rem = (n - 1) % 26; out = String.fromCharCode(65 + rem) + out; n = Math.floor((n - 1) / 26); }
-    return out;
-  }
   var NUM_RE = /^[\s$₱€£+\-(]*\d[\d,]*(\.\d+)?\s*%?\)?\s*$/;
   function cellText(v){ return v == null ? "" : String(v).trim(); }
   function formatManilaSheetDate(value){
@@ -13250,232 +13248,236 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var includeTime = /(timestamp|\btime\b)/i.test(String(header || ""));
     return historyDateDisplay(raw,includeTime) || raw;
   }
-  function historyHeaderForColumn(layout, column, position){
-    var label = layout.hasHeader ? cellText(layout.head[column]) : "";
-    return label || "Field " + (position + 1);
-  }
-  function historyHeaderPathForColumn(layout, column, position){
-    var parts = (layout.groups || []).map(function(group){ return cellText(group[column]); }).filter(Boolean);
-    var leaf = historyHeaderForColumn(layout,column,position);
-    if (leaf && leaf.indexOf("Field ") !== 0) parts.push(leaf);
-    return parts.join(" ") || leaf;
-  }
-  // ---- Overview: turns each saved tab into totals, breakdowns and one clean table ----
+  // Reserved display values used by the source-aware History card adapters.
   var DASH = "—";
   var SKIP_NAMES = /^(|TOTAL|TOTALS|GRAND TOTAL|SUBTOTAL|BRANCH|BRANCHES)$/i;
-  function toNumber(v){ var t = cellText(v).replace(/[,%₱$\s]/g,""); if (t === "") return null; var n = Number(t); return isFinite(n) ? n : null; }
-  function toPercent(v){ var n = toNumber(v); if (n === null) return null; return cellText(v).indexOf("%") < 0 && n > 0 && n <= 2 ? n * 100 : n; }
-  function fmtNum(n){ return n === null ? DASH : Math.round(n).toLocaleString("en-US"); }
-  function fmtPct(n){ return n === null ? DASH : (Math.round(n * 10) / 10) + "%"; }
-  function sumOf(list){ var k = list.filter(function(n){ return n !== null; }); return k.length ? k.reduce(function(a,b){ return a + b; },0) : null; }
-  function avgOf(list){ var k = list.filter(function(n){ return n !== null; }); return k.length ? sumOf(k) / k.length : null; }
-  function show(v){ return cellText(v) || DASH; }
-  function tally(values, limit){
-    var map = Object.create(null), label = Object.create(null);
-    values.forEach(function(v){ var t = cellText(v); if (!t || t === DASH) return; var k = t.toUpperCase(); map[k] = (map[k] || 0) + 1; label[k] = label[k] || t; });
-    return Object.keys(map).map(function(k){ return {label:label[k], value:map[k]}; })
-      .sort(function(a,b){ return b.value - a.value || a.label.localeCompare(b.label); }).slice(0, limit || 8);
+  function historyHeaderKey(value){ return cellText(value).toUpperCase().replace(/[^A-Z0-9]+/g," ").trim(); }
+  function historyRowHasHeader(row, aliases){
+    var values = (Array.isArray(row) ? row : []).map(historyHeaderKey);
+    return aliases.some(function(alias){ return values.indexOf(historyHeaderKey(alias)) >= 0; });
   }
-  function card(label, value, sub){ return {label:label, value:value, sub:sub || ""}; }
-  function panel(title, items){ return {title:title, items:items}; }
-  function dateValue(v){ var t = Date.parse(cellText(v)); return isNaN(t) ? 0 : t; }
-
-  function branchOverview(rows){
-    var hdr = -1;
-    for (var i=0;i<Math.min(20,rows.length);i++) if ((rows[i]||[]).some(function(c){ return cellText(c).toUpperCase() === "BRANCHES"; })){ hdr = i; break; }
-    if (hdr < 0 || typeof buildDashboardHeaderResolver !== "function") return null;
-    var H = buildDashboardHeaderResolver(rows, hdr);
-    var branchCol = H.findLabel(["BRANCHES","BRANCH"]);
-    if (branchCol < 0) return null;
-    var periods = H.discoverPeriods(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"], null);
-    var p = periods[periods.length - 1];
-    var month = p ? p.label : "";
-    function metric(aliases){ return p ? H.find([aliases], null, [p.key, p.label]) : -1; }
-    var col = {
-      accounts: metric(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"]),
-      repo: metric(["NO OF REPO","NUMBER OF REPO","REPO COUNT","NO OF REPOSSESSION"]),
-      rate: metric(["REPO RATE","REPOSSESSION RATE"]),
-      eff: metric(["EFFICIENCY","EFFICIENCY RATE"]),
-      collection: H.findLabel(["COLLECTION STATUS","STATUS"],["COLLECTION"]),
-      sales: H.findLabel(["SALES STATUS","STATUS"],["SALES"]),
-      service: H.findLabel(["SERVICE STATUS","STATUS"],["SERVICE"]),
-      audit: H.findLabel(["NEXT ENGAGEMENT"]),
-      auditor: H.findLabel(["UP NEXT AUDITOR"]),
-      date: H.findLabel(["EXPECTED DATE TO AUDIT"])
-    };
-    var findingCols = [];
-    for (var c=0;c<H.width;c++){
-      var year = cellText(H.leaf[c]).match(/^(?:FY\s*)?(20\d{2})$/i);
-      if (year && /FINDING/i.test(H.path(c).join(" "))) findingCols.push({col:c, year:year[1]});
+  function historyRowIsEmpty(row){ return !Array.isArray(row) || !row.some(function(value){ return cellText(value) !== ""; }); }
+  function historySafeRecordRows(rows, start){
+    return rows.slice(start).filter(function(row){ return !historyRowIsEmpty(row); });
+  }
+  function historyField(label, value, header){
+    return {label:label, value:historyDisplayCell(value, header || label)};
+  }
+  function historySearchText(record){
+    var parts = [record.title || "", record.subtitle || ""];
+    (record.badges || []).forEach(function(v){ parts.push(v); });
+    (record.groups || []).forEach(function(group){
+      parts.push(group.label || "");
+      (group.fields || []).forEach(function(field){ parts.push(field.label || "", field.value || ""); });
+    });
+    return parts.join(" ").toLowerCase();
+  }
+  function historyFindBranchHeader(rows){
+    for (var i=0;i<Math.min(25,rows.length);i++){
+      if (historyRowHasHeader(rows[i],["BRANCHES","BRANCH"])) return i;
     }
-    var list = rows.slice(hdr + 1).filter(function(r){ return !SKIP_NAMES.test(cellText((r||[])[branchCol])); });
-    function at(r, c){ return c >= 0 ? cellText(r[c]) : ""; }
-    var items = list.map(function(r){
-      return {
-        name: at(r,branchCol), audit: at(r,col.audit), auditor: at(r,col.auditor), date: at(r,col.date),
-        accounts: toNumber(at(r,col.accounts)), eff: toPercent(at(r,col.eff)), repo: toNumber(at(r,col.repo)), rate: toPercent(at(r,col.rate)),
-        collection: at(r,col.collection), sales: at(r,col.sales), service: at(r,col.service),
-        findings: findingCols.map(function(f){ return toNumber(r[f.col]); })
-      };
-    });
-    function pick(key){ return items.map(function(x){ return x[key]; }); }
-    var done = items.filter(function(x){ return /DONE/i.test(x.audit); }).length;
-    var due = items.filter(function(x){ return /FOR AUDIT/i.test(x.audit); }).length;
-    var suffix = month ? " (" + month + ")" : "";
-    var cards = [
-      card("Branches", fmtNum(items.length)),
-      card("Audit done", fmtNum(done), due + " for audit · " + (items.length - done - due) + " other"),
-      card("Accounts" + suffix, fmtNum(sumOf(pick("accounts")))),
-      card("Average efficiency" + suffix, fmtPct(avgOf(pick("eff")))),
-      card("Repossessions" + suffix, fmtNum(sumOf(pick("repo"))), "Average repo rate " + fmtPct(avgOf(pick("rate"))))
-    ];
-    var panels = [
-      panel("Collection status", tally(pick("collection"))),
-      panel("Sales status", tally(pick("sales"))),
-      panel("Service status", tally(pick("service"))),
-      panel("Branches per up next auditor", tally(pick("auditor"))),
-      panel("Findings per year", findingCols.map(function(f,i){ return {label:f.year, value:sumOf(items.map(function(x){ return x.findings[i]; })) || 0}; }))
-    ];
-    var columns = ["Branch","Audit status","Up next auditor","Expected audit date","Accounts","Efficiency","Repos","Repo rate","Collection","Sales","Service"]
-      .concat(findingCols.map(function(f){ return "Findings " + f.year; }));
-    var data = items.map(function(x){
-      return [x.name, show(x.audit), show(x.auditor), show(x.date), fmtNum(x.accounts), fmtPct(x.eff), fmtNum(x.repo), fmtPct(x.rate), show(x.collection), show(x.sales), show(x.service)]
-        .concat(x.findings.map(fmtNum));
-    });
-    return {cards:cards, panels:panels, columns:columns, data:data};
+    return -1;
   }
-  function rotationOverview(rows){
-    var items = rows.slice(1).filter(function(r){ return !SKIP_NAMES.test(cellText((r||[])[1])); }).map(function(r){
-      var rounds = [2,4,6,8].map(function(c){ return {auditor:cellText(r[c]), date:cellText(r[c+1])}; }).filter(function(x){ return x.auditor || x.date; });
-      var latest = rounds.slice().sort(function(a,b){ return dateValue(b.date) - dateValue(a.date); })[0] || {};
-      return {name:cellText(r[1]), rounds:rounds, latest:latest, note:cellText(r[10])};
-    }).filter(function(x){ return x.rounds.length; });
-    if (!items.length) return null;
-    var all = [].concat.apply([], items.map(function(x){ return x.rounds; }));
+  function historyBranchModel(rows){
+    var headerIndex = historyFindBranchHeader(rows);
+    if (headerIndex < 0 || typeof buildDashboardHeaderResolver !== "function") return null;
+    var H;
+    try { H = buildDashboardHeaderResolver(rows,headerIndex); } catch(e){ return null; }
+    var branchCol = H && typeof H.findLabel === "function" ? H.findLabel(["BRANCHES","BRANCH"]) : -1;
+    if (branchCol < 0) return null;
+    var descriptors = [];
+    for (var c=0;c<H.width;c++){
+      if (c === branchCol) continue;
+      var leaf = cellText((H.leaf || [])[c]);
+      if (!leaf) continue; // A blank merged header is not a reliable field label.
+      var parentA = cellText((H.parentA || [])[c]);
+      var parentB = cellText((H.parentB || [])[c]);
+      var group = parentA || parentB || "Branch details";
+      var label = parentB && parentB !== parentA ? parentB + " · " + leaf : leaf;
+      var fullPath = (H.path(c) || []).join(" ");
+      descriptors.push({col:c, group:group, label:label, header:fullPath || label});
+    }
+    var dataRows = historySafeRecordRows(rows,headerIndex+1);
+    var records = [], exportRows = [];
+    dataRows.forEach(function(row){
+      var branch = cellText(row[branchCol]);
+      if (!branch || SKIP_NAMES.test(branch)) return;
+      var groupMap = Object.create(null), exportLine = [branch], searchValues = [branch];
+      descriptors.forEach(function(desc){
+        var raw = row[desc.col];
+        var value = historyDisplayCell(raw,desc.header);
+        exportLine.push(value);
+        if (!cellText(raw)) return;
+        if (!groupMap[desc.group]) groupMap[desc.group] = [];
+        groupMap[desc.group].push({label:desc.label,value:value});
+        searchValues.push(desc.label,value,desc.group);
+      });
+      var groups = Object.keys(groupMap).map(function(label){ return {label:label,fields:groupMap[label]}; });
+      var statusField = descriptors.find(function(d){ return /^(NEXT ENGAGEMENT|AUDIT STATUS|STATUS)$/i.test(d.label); });
+      var nextAuditorField = descriptors.find(function(d){ return /UP NEXT AUDITOR/i.test(d.label); });
+      var expectedDateField = descriptors.find(function(d){ return /EXPECTED DATE TO AUDIT/i.test(d.label); });
+      var subtitleParts = [];
+      if (statusField && cellText(row[statusField.col])) subtitleParts.push(cellText(row[statusField.col]));
+      if (nextAuditorField && cellText(row[nextAuditorField.col])) subtitleParts.push("Next auditor: " + cellText(row[nextAuditorField.col]));
+      if (expectedDateField && cellText(row[expectedDateField.col])) subtitleParts.push("Expected: " + historyDisplayCell(row[expectedDateField.col],expectedDateField.header));
+      var record = {title:branch,subtitle:subtitleParts.join(" · "),groups:groups,badges:[]};
+      record._search = (searchValues.join(" ") + " " + historySearchText(record)).toLowerCase();
+      records.push(record);
+      exportRows.push(exportLine);
+    });
     return {
-      cards: [card("Branches with rotation history", fmtNum(items.length)), card("Audit rounds recorded", fmtNum(all.length)), card("Auditors", fmtNum(tally(all.map(function(x){ return x.auditor; }),100).length))],
-      panels: [panel("Rounds per auditor", tally(all.map(function(x){ return x.auditor; }))), panel("Latest auditor of each branch", tally(items.map(function(x){ return x.latest.auditor; })))],
-      columns: ["Branch","Latest auditor","Latest audit date","Rounds","Note"],
-      data: items.map(function(x){ return [x.name, show(x.latest.auditor), show(x.latest.date), String(x.rounds.length), show(x.note)]; })
+      records:records,
+      exportHeaders:["Branch"].concat(descriptors.map(function(d){ return d.label; })),
+      exportRows:exportRows,
+      summary:[{label:"Branches",value:records.length.toLocaleString("en-US")}],
+      note:"Branch records and field names follow the saved source headings. No sheet coordinates or guessed field positions are shown."
     };
   }
-  function emergencyOverview(rows){
+  function historyRotationModel(rows){
+    var records = [], exportRows = [];
+    // The dashboard's rotation reader defines the branch name and four auditor/date pairs.
+    for (var i=1;i<rows.length;i++){
+      var row = rows[i] || [];
+      var branch = cellText(row[1]);
+      if (!branch || SKIP_NAMES.test(branch)) continue;
+      var rounds = [];
+      [[2,3],[4,5],[6,7],[8,9]].forEach(function(pair,index){
+        var auditor = cellText(row[pair[0]]);
+        var rawDate = row[pair[1]];
+        var date = historyDisplayCell(rawDate,"Audit date");
+        if (!auditor && !cellText(rawDate)) return;
+        rounds.push({label:"Round " + (index+1),value:[auditor,date].filter(Boolean).join(" · ") || DASH});
+        exportRows.push([branch,"Round " + (index+1),auditor,date,cellText(row[10])]);
+      });
+      var note = cellText(row[10]);
+      var groups = [];
+      if (rounds.length) groups.push({label:"Audit rotation",fields:rounds});
+      if (note) groups.push({label:"Branch note",fields:[{label:"Note",value:note,wide:true}]});
+      if (!groups.length) continue;
+      records.push({title:branch,subtitle:rounds.length + " audit round" + (rounds.length===1?"":"s") + " recorded",groups:groups});
+    }
+    return {records:records,exportHeaders:["Branch","Round","Auditor","Audit date","Note"],exportRows:exportRows,summary:[{label:"Branches",value:records.length.toLocaleString("en-US")},{label:"Recorded rounds",value:exportRows.length.toLocaleString("en-US")}],note:"Each branch is shown as one card, with its audit rounds kept in the saved round order."};
+  }
+  function historyEmergencyModel(rows){
     var cycle = [];
-    for (var i=1;i<rows.length;i++){ var n = cellText((rows[i]||[])[0]); if (!n) break; cycle.push(n); }
-    var history = rows.slice(1).map(function(r){ r = r || []; return [cellText(r[3]),cellText(r[4]),cellText(r[5]),cellText(r[6])]; })
-      .filter(function(x){ return (x[0] || x[1] || x[2]) && x[0].toUpperCase() !== "AUDITOR"; }).reverse();
-    if (!cycle.length && !history.length) return null;
+    for (var i=1;i<rows.length;i++){
+      var name = cellText((rows[i] || [])[0]);
+      if (!name) break;
+      if (!/^(AUDITOR|ROTATION|CURRENT AUDITOR)$/i.test(name)) cycle.push(name);
+    }
+    var records = [], exportRows = [];
+    for (var h=1;h<rows.length;h++){
+      var row = rows[h] || [];
+      var auditor = cellText(row[3]), branch = cellText(row[4]);
+      var date = historyDisplayCell(row[5],"Date of audit"), remark = cellText(row[6]);
+      if ((!auditor && !branch && !date && !remark) || /^AUDITOR$/i.test(auditor)) continue;
+      var groups = [{label:"Assignment details",fields:[
+        {label:"Auditor",value:auditor || DASH},
+        {label:"Branch",value:branch || DASH},
+        {label:"Date of audit",value:date || DASH}
+      ]}];
+      if (remark) groups.push({label:"Remark",fields:[{label:"Remark",value:remark,wide:true}]});
+      records.push({title:branch || "Emergency assignment",subtitle:auditor || "Auditor not recorded",groups:groups});
+      exportRows.push([auditor,branch,date,remark]);
+    }
     return {
-      cards: [card("Current emergency auditor", cycle[0] || DASH), card("Next in line", cycle[1] || DASH), card("Emergency assignments", fmtNum(history.length))],
-      panels: [panel("Assignments per auditor", tally(history.map(function(x){ return x[0]; })))],
-      columns: ["Auditor","Branch","Date","Remark"],
-      data: history.map(function(x){ return x.map(show); })
+      records:records,
+      exportHeaders:["Auditor","Branch","Date of audit","Remark"],
+      exportRows:exportRows,
+      summary:[{label:"Emergency assignments",value:records.length.toLocaleString("en-US")}],
+      rotation:cycle,
+      note:cycle.length ? "Standby rotation is shown separately from the saved assignment history." : "Assignment history is shown in the order saved in the source sheet."
     };
   }
-  function reportOverview(rows){
-    var items = rows.slice(1).map(function(r){ r = r || []; return [cellText(r[0]),cellText(r[1]),cellText(r[2])]; }).filter(function(x){ return x[0]; });
-    if (!items.length) return null;
-    return {
-      cards: [card("Audit reports", fmtNum(items.length)), card("Branches covered", fmtNum(tally(items.map(function(x){ return x[0]; }),10000).length))],
-      panels: [panel("Reports per auditor", tally(items.map(function(x){ return x[1]; })))],
-      columns: ["Branch","Auditor","Remark"],
-      data: items.map(function(x){ return x.map(show); })
-    };
-  }
-  function findingsOverview(rows){
-    var items = rows.slice(1).map(function(r){
-      r = r || [];
-      var year = cellText(r[4]) || (dateValue(r[0]) ? String(new Date(dateValue(r[0])).getFullYear()) : "");
-      return {date:cellText(r[0]), branch:cellText(r[1]), category:cellText(r[2]), finding:cellText(r[3]), year:year};
-    }).filter(function(x){ return x.branch; });
-    if (!items.length) return null;
-    function pick(key){ return items.map(function(x){ return x[key]; }); }
-    var top = tally(pick("category"),1)[0];
-    return {
-      cards: [card("Findings", fmtNum(items.length)), card("Branches with findings", fmtNum(tally(pick("branch"),10000).length)), card("Most common category", top ? top.label : DASH, top ? top.value + " findings" : "")],
-      panels: [panel("By category", tally(pick("category"))), panel("Branches with the most findings", tally(pick("branch"))), panel("By year", tally(pick("year")).sort(function(a,b){ return a.label.localeCompare(b.label); }))],
-      columns: ["Date","Branch","Category","Finding","Year"],
-      data: items.map(function(x){ return [show(x.date), x.branch, show(x.category), show(x.finding), show(x.year)]; })
-    };
-  }
-  var OVERVIEWS = {
-    "AUDIT DATA (FINAL)": branchOverview,
-    "AUDIT ROTATION (FINAL)": rotationOverview,
-    "AUDITORS EMERGENCY": emergencyOverview,
-    "AUDIT REPORT": reportOverview,
-    "AUDIT FINDINGS": findingsOverview
-  };
-  // Returns null when a tab has no known layout; the sheet view is used then.
-  function currentOverview(){
-    var build = OVERVIEWS[state.activeSheet];
-    if (!build) return null;
-    try { var out = build(Array.isArray(state.rows) ? state.rows : []); return out && out.data.length ? out : null; }
-    catch(e){ console.warn("History overview failed for " + state.activeSheet, e); return null; }
-  }
-  function searchRows(data){
-    var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
-    if (!search) return data;
-    return data.filter(function(row){ return row.some(function(v){ return String(v).toLowerCase().indexOf(search) >= 0; }); });
-  }
-  function historyFilteredRows(layout){
-    return searchRows(layout.data.map(function(row){
-      return layout.cols.map(function(c,pos){ return historyDisplayCell(row[c],historyHeaderPathForColumn(layout,c,pos)); });
-    }));
-  }
-  function historyOverviewRows(overview){
-    return overview.data.map(function(row){
-      return row.map(function(value,index){ return historyDisplayCell(value,overview.columns[index]); });
+  function historyReportModel(rows){
+    var first = rows[0] || [];
+    var hasHeader = historyRowHasHeader(first,["BRANCH","BRANCHES","AUDITOR","REMARK"]);
+    var start = hasHeader ? 1 : 0;
+    var records = [], exportRows = [];
+    historySafeRecordRows(rows,start).forEach(function(row){
+      var branch = cellText(row[0]), auditor = cellText(row[1]), remark = cellText(row[2]);
+      if (!branch && !auditor && !remark) return;
+      if (/^(TOTAL|GRAND TOTAL|SUBTOTAL)$/i.test(branch)) return;
+      var groups = [{label:"Audit report",fields:[{label:"Branch",value:branch || DASH},{label:"Auditor",value:auditor || DASH}]}];
+      if (remark) groups.push({label:"Remark",fields:[{label:"Remark",value:remark,wide:true}]});
+      records.push({title:branch || "Audit report entry",subtitle:auditor ? "Prepared by " + auditor : "",groups:groups});
+      exportRows.push([branch,auditor,remark]);
     });
+    return {records:records,exportHeaders:["Branch","Auditor","Remark"],exportRows:exportRows,summary:[{label:"Audit reports",value:records.length.toLocaleString("en-US")}],note:"Audit report entries are shown as individual records, not as a spreadsheet grid."};
+  }
+  function historyFindingsModel(rows){
+    var first = rows[0] || [];
+    var hasHeader = historyRowHasHeader(first,["DATE","BRANCH","BRANCHES","CATEGORY","FINDING"]);
+    var start = hasHeader ? 1 : 0;
+    var records = [], exportRows = [];
+    historySafeRecordRows(rows,start).forEach(function(row){
+      var date = historyDisplayCell(row[0],"Date"), branch = cellText(row[1]);
+      var category = cellText(row[2]), finding = cellText(row[3]), year = cellText(row[4]);
+      if (!branch && !category && !finding && !date) return;
+      if (/^(BRANCH|BRANCHES)$/i.test(branch) && /FINDING/i.test(finding)) return;
+      var groups = [{label:"Finding details",fields:[
+        {label:"Date",value:date || DASH},
+        {label:"Year",value:year || DASH},
+        {label:"Category",value:category || DASH}
+      ]}];
+      if (finding) groups.push({label:"Finding",fields:[{label:"Finding",value:finding,wide:true}]});
+      records.push({title:branch || "Audit finding",subtitle:category || "Finding record",groups:groups});
+      exportRows.push([date,branch,category,finding,year]);
+    });
+    return {records:records,exportHeaders:["Date","Branch","Category","Finding","Year"],exportRows:exportRows,summary:[{label:"Findings",value:records.length.toLocaleString("en-US")}],note:"Each finding is displayed as a separate record. Dates and finding text stay with their saved branch."};
+  }
+  function historyGenericHeaderModel(rows){
+    var aliases = ["BRANCH","BRANCHES","AUDITOR","DATE","YEAR","CATEGORY","FINDING","REMARK","STATUS","ACTION","DETAILS","METRIC","VALUE","SETTING","DESCRIPTION","DEPARTMENT","MONTH","PERIOD","AMOUNT","TARGET","ACTUAL","NAME","TYPE"];
+    var headerIndex = -1, header = [];
+    for (var i=0;i<Math.min(20,rows.length);i++){
+      var candidate = (rows[i] || []).map(cellText);
+      var recognized = candidate.filter(function(v){ return aliases.indexOf(historyHeaderKey(v)) >= 0; }).length;
+      if (recognized >= 3){ headerIndex = i; header = candidate; break; }
+    }
+    if (headerIndex < 0) return null;
+    var descriptors = header.map(function(label,col){ return {label:label,col:col}; }).filter(function(d){ return !!d.label; });
+    if (descriptors.length < 3) return null;
+    var titleDescriptor = descriptors.find(function(d){ return /^(BRANCH|BRANCHES|NAME|METRIC|SETTING|TYPE)$/i.test(d.label); }) || descriptors[0];
+    var records = [], exportRows = [];
+    historySafeRecordRows(rows,headerIndex+1).forEach(function(row){
+      var values = descriptors.map(function(d){ return historyDisplayCell(row[d.col],d.label); });
+      if (!values.some(Boolean)) return;
+      var titleValue = cellText(row[titleDescriptor.col]);
+      var fields = descriptors.filter(function(d){ return d !== titleDescriptor && cellText(row[d.col]); }).map(function(d){ return historyField(d.label,row[d.col],d.label); });
+      if (!titleValue) titleValue = "Dashboard entry";
+      records.push({title:titleValue,subtitle:"Saved dashboard record",groups:[{label:"Details",fields:fields}]});
+      exportRows.push(values);
+    });
+    return {records:records,exportHeaders:descriptors.map(function(d){return d.label;}),exportRows:exportRows,summary:[{label:"Dashboard records",value:records.length.toLocaleString("en-US")}],note:"Field names were taken from the saved source headings. No unlabeled values were assigned to guessed fields."};
+  }
+  function historyCardModel(){
+    var rows = Array.isArray(state.rows) ? state.rows : [];
+    if (state.cardModel && state.cardModelRows === rows && state.cardModelSheet === state.activeSheet) return state.cardModel;
+    var model = null;
+    if (state.activeSheet === "AUDIT DATA (FINAL)" || state.activeSheet === "DASHBOARDDATA"){
+      model = historyBranchModel(rows) || historyGenericHeaderModel(rows);
+    } else if (state.activeSheet === "AUDIT ROTATION (FINAL)") model = historyRotationModel(rows);
+    else if (state.activeSheet === "AUDITORS EMERGENCY") model = historyEmergencyModel(rows);
+    else if (state.activeSheet === "AUDIT REPORT") model = historyReportModel(rows);
+    else if (state.activeSheet === "AUDIT FINDINGS") model = historyFindingsModel(rows);
+    if (!model){
+      model = {
+        records:[], exportHeaders:[], exportRows:rows.slice(), noHeaders:true,
+        summary:[{label:"Saved values",value:rows.filter(function(r){return !historyRowIsEmpty(r);}).length.toLocaleString("en-US")}],
+        note:"This saved section does not contain enough reliable field labels to safely organize its values. The original archived content has been left untouched instead of guessing which value belongs to which field. Use Download CSV to keep the exact saved layout."
+      };
+    }
+    model.records = model.records || [];
+    model.records.forEach(function(record){ record._search = record._search || historySearchText(record); });
+    state.cardModel = model; state.cardModelRows = rows; state.cardModelSheet = state.activeSheet;
+    return model;
   }
   function historyExportTable(){
-    var overview = currentOverview();
-    if (overview && state.view === "overview") return {headers:overview.columns, rows:searchRows(historyOverviewRows(overview))};
-    var rows = Array.isArray(state.rows) ? state.rows : [];
-    if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
-    var layout = state.layout;
-    if (!layout || !layout.data.length) return null;
-    return {headers:layout.cols.map(function(c,pos){ return historyHeaderForColumn(layout,c,pos); }), rows:historyFilteredRows(layout)};
-  }
-  function viewSwitchHtml(){
-    return '<span class="dh-switch">' + [["overview","Summary view"],["sheet","Full sheet"]].map(function(v){
-      return '<button type="button" data-history-view="' + v[0] + '" class="' + (state.view === v[0] ? "active" : "") + '" aria-pressed="' + (state.view === v[0]) + '">' + v[1] + '</button>';
-    }).join("") + '</span>';
-  }
-  function bindViewSwitch(content){
-    content.querySelectorAll("[data-history-view]").forEach(function(button){
-      button.addEventListener("click",function(){ state.view = button.getAttribute("data-history-view"); renderDashboardHistoryTable(); });
-    });
-  }
-  function renderHistoryOverview(content, overview){
-    var title = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
-    var displayRows = historyOverviewRows(overview);
-    var filtered = searchRows(displayRows);
-    var off = filtered.length ? "" : "disabled";
-    var head = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheettitle">' + title + ' — summary view</div><div class="dh-actions">' + viewSwitchHtml() +
-      '<button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" ' + off + '>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" ' + off + '>Download CSV</button></div></div></div>';
-    var cards = '<div class="dh-cards">' + overview.cards.map(function(c){
-      return '<div class="dh-card"><span>' + escapeHtml(c.label) + '</span><strong>' + escapeHtml(c.value) + '</strong><small>' + escapeHtml(c.sub) + '</small></div>';
-    }).join("") + '</div>';
-    var panels = '<div class="dh-panels">' + overview.panels.filter(function(p){ return p.items.length; }).map(function(p){
-      var max = Math.max.apply(null, p.items.map(function(i){ return i.value; }).concat([1]));
-      return '<div class="dh-panel"><h4>' + escapeHtml(p.title) + '</h4>' + p.items.map(function(i){
-        return '<div class="dh-bar"><b title="' + escapeHtml(i.label) + '">' + escapeHtml(i.label) + '</b><i><u style="width:' + (i.value / max * 100) + '%"></u></i><em>' + i.value.toLocaleString("en-US") + '</em></div>';
-      }).join("") + '</div>';
-    }).join("") + '</div>';
-    var numeric = overview.columns.map(function(_,i){ return overview.data.every(function(r){ return r[i] === DASH || NUM_RE.test(r[i]); }); });
-    function cls(i){ return (i === 0 ? "dh-stick" : "") + (i && numeric[i] ? " dh-num" : ""); }
-    var table = filtered.length
-      ? '<div id="dashboardHistoryTableWrap" role="region" aria-label="' + title + ' records" tabindex="0"><table id="dashboardHistoryTable"><thead><tr>' +
-        overview.columns.map(function(name,i){ return '<th class="' + cls(i) + '">' + escapeHtml(name) + '</th>'; }).join("") + '</tr></thead><tbody>' +
-        filtered.map(function(row){ return '<tr>' + row.map(function(v,i){ return '<td class="' + cls(i) + '">' + escapeHtml(v) + '</td>'; }).join("") + '</tr>'; }).join("") +
-        '</tbody></table></div>'
-      : '<div class="dh-state"><div><strong>No matching records</strong>Try a shorter search term.</div></div>';
-    var search = String(byId("dashboardHistorySearch").value || "").trim();
-    var foot = '<div id="dashboardHistoryPager"><span>' + (search ? filtered.length + " of " + overview.data.length + " records match. Totals above cover all records." : "All " + overview.data.length + " records shown") + '</span></div>';
-    content.classList.add("dh-ov");
-    var summaryNote = '<div class="dh-source-banner">This is a calculated summary, not the original sheet layout. Choose Full sheet to review the exact saved rows and branch order.</div>';
-    content.innerHTML = summaryNote + head + cards + panels + table + foot;
-    bindViewSwitch(content);
+    var model = historyCardModel();
+    var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
+    var exportRows = Array.isArray(model.exportRows) ? model.exportRows : [];
+    if (search) exportRows = exportRows.filter(function(row){ return row.some(function(value){ return cellText(value).toLowerCase().indexOf(search) >= 0; }); });
+    return {headers:model.exportHeaders || [], rows:exportRows, noHeaders:!!model.noHeaders};
   }
   function copyTextFallback(text){
     var field = document.createElement("textarea");
@@ -13497,7 +13499,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var table = historyExportTable();
     if (!table || !table.rows.length){ notify("There are no records to copy.","info"); return; }
     var filtered = table.rows;
-    var output = [table.headers].concat(filtered.map(function(row){
+    var output = (table.headers && table.headers.length ? [table.headers] : []).concat(filtered.map(function(row){
       return row.map(function(value){ return cellText(value).replace(/[\t\r\n]+/g," ").trim(); });
     }));
     var tsv = output.map(function(row){return row.join("\t");}).join("\n");
@@ -13522,7 +13524,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var table = historyExportTable();
     if (!table || !table.rows.length){ notify("There are no records to download.","info"); return; }
     var filtered = table.rows;
-    var output = [table.headers].concat(filtered.map(function(row){
+    var output = (table.headers && table.headers.length ? [table.headers] : []).concat(filtered.map(function(row){
       return row.map(function(value){ return cellText(value).replace(/\r\n?/g,"\n"); });
     }));
     var csv = "\uFEFF" + output.map(function(row){ return row.map(csvCell).join(","); }).join("\r\n");
@@ -13545,176 +13547,55 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       notify(err && err.message ? err.message : "Could not create the history download.","error");
     }
   };
-  function countFilled(row){ var n = 0; if (!Array.isArray(row)) return 0; for (var i=0;i<row.length;i++) if (cellText(row[i]) !== "") n++; return n; }
-  function hasNumber(row){ if (!Array.isArray(row)) return false; for (var i=0;i<row.length;i++){ var t = cellText(row[i]); if (t !== "" && NUM_RE.test(t)) return true; } return false; }
-  // AUDIT DATA (FINAL) has a documented layout in Code.gs:
-  // row 2 = section headers, row 3 = grouped headers, row 4 = leaf headers,
-  // row 5 onward = source records. Use those exact rows; do not infer them
-  // from the first branch names or values in the saved snapshot.
-  function analyzeAuditDataFinalRows(rows){
-    var maxCols = rows.reduce(function(m,r){ return Math.max(m,Array.isArray(r)?r.length:0); },0);
-    var headIndex = 3;
-    var head = Array.isArray(rows[headIndex]) ? rows[headIndex] : [];
-    var groups = [rows[1],rows[2]].filter(function(row){ return Array.isArray(row) && countFilled(row)>0; });
-    var data = rows.slice(4).filter(function(row){ return Array.isArray(row) && countFilled(row)>0; });
-    var cols = [];
-    for (var c=0;c<maxCols;c++){
-      var used = cellText(head[c]) !== "" || groups.some(function(g){ return cellText(g[c]) !== ""; }) || data.some(function(row){ return cellText(row[c]) !== ""; });
-      if (used) cols.push(c);
-    }
-    var numeric = {}, sticky = -1;
-    cols.forEach(function(c){
-      var filled = 0, nums = 0;
-      data.forEach(function(row){
-        var value = cellText(row[c]);
-        if (!value) return;
-        filled++;
-        if (NUM_RE.test(value)) nums++;
-      });
-      numeric[c] = filled > 0 && nums / filled >= .7;
-      var label = cellText(head[c]).replace(/\s+/g," ").trim().toUpperCase();
-      if (sticky === -1 && /^(BRANCH|BRANCHES)$/.test(label)) sticky = c;
-    });
-    if (sticky === -1 && cols.length) sticky = cols[0];
-    var banners = rows[0] && countFilled(rows[0]) ? [rows[0].map(cellText).filter(Boolean).join(" · ")] : [];
-    return {banners:banners,groups:groups,head:head,hasHeader:true,data:data,cols:cols,numeric:numeric,sticky:sticky};
+  function renderHistoryField(field){
+    var label = escapeHtml(field.label || "Details");
+    var value = cellText(field.value) || DASH;
+    return '<div class="dh-fact' + (field.wide ? ' dh-fact-wide' : '') + '"><span class="dh-fact-label">' + label + '</span><strong class="dh-fact-value">' + escapeHtml(value).replace(/\n/g,"<br>") + '</strong></div>';
   }
-  // Select a header row for tabs without a documented fixed layout.
-  // Empty rows are ignored and legitimate zero-valued records are preserved.
-  function analyzeRows(rows){
-    rows = Array.isArray(rows) ? rows : [];
-    if (state.activeSheet === "AUDIT DATA (FINAL)" && rows.length >= 4) return analyzeAuditDataFinalRows(rows);
-    var maxCols = rows.reduce(function(m,r){ return Math.max(m, Array.isArray(r) ? r.length : 0); }, 0);
-    var candidateLimit = Math.min(rows.length, 30), hdr = -1, bestScore = -Infinity;
-    var headerWords = /\b(date|time|branch|auditor|status|remark|finding|month|year|total|amount|collection|service|sales|schedule|rating|score|risk|count|name|user|action|details?|category|result|type|section|metric|target|actual|variance|reference|remarks|description|position|department|location|frequency|period|percentage|rate)\b/i;
-    for (var i=0;i<candidateLimit;i++){
-      var row = Array.isArray(rows[i]) ? rows[i] : [];
-      var values = row.map(cellText).filter(Boolean);
-      if (values.length < 2) continue;
-      var unique = Object.create(null), uniqueCount = 0, textCount = 0, keywordCount = 0, numberCount = 0;
-      values.forEach(function(value){
-        var normalized = value.toLowerCase();
-        if (!unique[normalized]){ unique[normalized] = 1; uniqueCount++; }
-        if (NUM_RE.test(value)) numberCount++; else textCount++;
-        if (headerWords.test(value)) keywordCount++;
-      });
-      if (numberCount > values.length / 2) continue; // mostly numbers: a data row, not a heading
-      var following = 0;
-      for (var j=i+1;j<Math.min(rows.length,i+5);j++) if (countFilled(rows[j]) >= 2) following++;
-      var fillRatio = maxCols ? values.length / maxCols : 0;
-      var textRatio = values.length ? textCount / values.length : 0;
-      var score = values.length * 2 + uniqueCount * 1.5 + textRatio * 5 + keywordCount * 4 + following * 1.2 + fillRatio * 2 - i * .12;
-      if (values.length === 1) score -= 8;
-      if (numberCount === values.length) score -= 7;
-      if (values.some(function(v){ return v.length > 90; })) score -= 3;
-      if (score > bestScore){ bestScore = score; hdr = i; }
-    }
-    if (hdr < 0){
-      for (var first=0;first<rows.length;first++) if (countFilled(rows[first]) > 0){ hdr = first; break; }
-    }
-    var banners = [], groups = [];
-    for (var r=0;r<hdr;r++){
-      var n = countFilled(rows[r]);
-      if (!n) continue;
-      if (n >= 3) groups.push(rows[r]);
-      else banners.push(rows[r].map(cellText).filter(Boolean).join(" · "));
-    }
-    if (groups.length > 2) groups = groups.slice(-2);
-    var data = [];
-    for (var k=hdr+1;k<rows.length;k++){
-      if (countFilled(rows[k]) === 0) continue;
-      data.push(rows[k]);
-    }
-    var head = hdr >= 0 && Array.isArray(rows[hdr]) ? rows[hdr] : [];
-    var cols = [];
-    for (var c=0;c<maxCols;c++){
-      var used = cellText(head[c]) !== "" || groups.some(function(g){ return cellText(g[c]) !== ""; }) || data.some(function(row){ return cellText(row[c]) !== ""; });
-      if (used) cols.push(c);
-    }
-    var numeric = {}, sticky = -1;
-    cols.forEach(function(c,pos){
-      var filled = 0, nums = 0, textSamples = 0, sampleNumbers = 0;
-      data.forEach(function(row){
-        var value = cellText(row[c]);
-        if (!value) return;
-        filled++;
-        if (NUM_RE.test(value)) nums++;
-        if (textSamples < 8){ textSamples++; if (NUM_RE.test(value)) sampleNumbers++; }
-      });
-      numeric[c] = filled > 0 && nums / filled >= .7;
-      if (sticky === -1 && pos <= 3 && textSamples > 0 && sampleNumbers === 0) sticky = c;
-    });
-    return {banners:banners,groups:groups,head:head,hasHeader:hdr>=0,data:data,cols:cols,numeric:numeric,sticky:sticky};
+  function renderHistoryRecord(record){
+    var groups = (record.groups || []).filter(function(group){ return (group.fields || []).some(function(field){ return cellText(field.value) !== ""; }); });
+    var groupsHtml = groups.map(function(group){
+      var fields = (group.fields || []).map(renderHistoryField).join("");
+      return '<section class="dh-record-group"><div class="dh-record-group-title">' + escapeHtml(group.label || "Details") + '</div><div class="dh-facts">' + fields + '</div></section>';
+    }).join("");
+    var badges = (record.badges || []).map(function(value){ return '<span class="dh-record-badge">' + escapeHtml(value) + '</span>'; }).join("");
+    return '<article class="dh-record-card"><div class="dh-record-head"><div class="dh-record-heading"><span class="dh-record-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"></path><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20"></path><path d="M8 7h8M8 10.5h6"></path></svg></span><div class="dh-record-heading-text"><h3>' + escapeHtml(record.title || "Saved record") + '</h3>' + (record.subtitle ? '<p>' + escapeHtml(record.subtitle) + '</p>' : '') + '</div></div>' + (badges ? '<div class="dh-record-badges">' + badges + '</div>' : '') + '</div>' + groupsHtml + '</article>';
   }
   function renderDashboardHistoryTable(){
     if (!state.open) return;
     var rows = Array.isArray(state.rows) ? state.rows : [];
     var content = byId("dashboardHistoryContent");
     content.classList.remove("dh-ov");
-    var overview = currentOverview();
-    if (overview && state.view === "overview"){ renderHistoryOverview(content, overview); return; }
-    if (state.layoutRows !== rows){ state.layout = analyzeRows(rows); state.layoutRows = rows; }
-    var L = state.layout;
-    var sheetTitle = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
-    if (!L.data.length){
-      content.innerHTML = '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h8M8 17h4"></path></svg></div><strong>No records in this section</strong>The selected backup does not contain any rows for ' + sheetTitle + '.</div></div>';
-      return;
-    }
+    var model = historyCardModel();
+    var title = escapeHtml(SHEET_LABELS[state.activeSheet] || state.activeSheet);
     var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
     state.search = search;
-    var filtered = historyFilteredRows(L);
-    var pageCount = Math.max(1, Math.ceil(filtered.length / state.pageSize));
-    state.page = Math.max(0, Math.min(state.page, pageCount - 1));
+    var filtered = model.records.filter(function(record){ return !search || String(record._search || historySearchText(record)).indexOf(search) >= 0; });
+    var pageCount = Math.max(1,Math.ceil(filtered.length/state.pageSize));
+    state.page = Math.max(0,Math.min(state.page,pageCount-1));
     var start = state.page * state.pageSize;
-    var pageRows = filtered.slice(start, start + state.pageSize);
-    var G = 28, head = "";
-    L.groups.forEach(function(group, groupIndex){
-      var cells = "", i = 0;
-      while (i < L.cols.length){
-        var column = L.cols[i], value = cellText(group[column]), j = i + 1;
-        // Merged sheet headings arrive as one value followed by blanks: span them
-        // until the next heading at this level or above starts.
-        if (column !== L.sticky){
-          while (j < L.cols.length && L.cols[j] !== L.sticky){
-            var next = L.cols[j];
-            var starts = L.groups.slice(0, groupIndex).some(function(g){ var t = cellText(g[next]); return t && t !== cellText(g[L.cols[j-1]]); });
-            var nextValue = cellText(group[next]);
-            if (starts || (nextValue && nextValue !== value) || (!value && nextValue)) break;
-            j++;
-          }
-        }
-        var cls = "dh-gh" + (column === L.sticky ? " dh-stick" : "");
-        cells += '<th class="' + cls + '" colspan="' + (j-i) + '" style="top:' + (groupIndex * G) + 'px">' + escapeHtml(value) + '</th>';
-        i = j;
-      }
-      head += '<tr>' + cells + '</tr>';
-    });
-    head += '<tr>' + L.cols.map(function(column,position){
-      var label = historyHeaderForColumn(L,column,position);
-      var cls = (L.numeric[column] ? "dh-num " : "") + (column === L.sticky ? "dh-stick" : "");
-      return '<th class="' + cls + '" style="top:' + (L.groups.length * G) + 'px" title="' + escapeHtml(label) + '">' + escapeHtml(label) + '</th>';
-    }).join("") + '</tr>';
-    var body = pageRows.map(function(row){
-      return '<tr>' + L.cols.map(function(column,position){
-        var cls = (L.numeric[column] ? "dh-num " : "") + (column === L.sticky ? "dh-stick" : "");
-        var label = historyHeaderForColumn(L,column,position);
-        var value = row[position];
-        return '<td class="' + cls + '" title="' + escapeHtml(value) + '">' + escapeHtml(value) + '</td>';
-      }).join("") + '</tr>';
+    var pageRecords = filtered.slice(start,start+state.pageSize);
+    var hasData = rows.some(function(row){ return !historyRowIsEmpty(row); });
+    var actionsEnabled = (model.exportRows || []).length > 0;
+    var summary = (model.summary || []).map(function(item){
+      return '<span class="dh-summary-chip"><span>' + escapeHtml(item.label) + '</span><strong>' + escapeHtml(item.value) + '</strong></span>';
     }).join("");
-    var from = filtered.length ? start + 1 : 0;
-    var to = Math.min(start + state.pageSize, filtered.length);
-    var bannerHtml = L.banners.length ? '<div class="dh-source-banner">' + L.banners.map(escapeHtml).join(' · ') + '</div>' : '';
-    var sheetHead = bannerHtml + '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheethead-left"><div class="dh-sheettitle-row"><div class="dh-sheettitle">' + sheetTitle + '</div></div><p class="dh-note">Source rows are shown in the same order as the saved sheet. Swipe sideways to view more columns.</p></div><div class="dh-actions">' + (overview ? viewSwitchHtml() : '') + '<button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy all matching records as tab-separated data for Google Sheets" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download all matching records in this History section as a CSV file" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div></div>';
-    var tableOrEmpty = filtered.length
-      ? '<div id="dashboardHistoryTableWrap" role="region" aria-label="' + sheetTitle + ' records" tabindex="0"><table id="dashboardHistoryTable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>'
-      : '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg></div><strong>No matching records</strong>Try a shorter search term or clear the search field.</div></div>';
-    var pageCount = Math.max(1, Math.ceil(filtered.length / state.pageSize));
-    var pager = filtered.length
-      ? '<div id="dashboardHistoryPager"><span>Showing ' + from.toLocaleString() + '–' + to.toLocaleString() + ' of ' + filtered.length.toLocaleString() + (search ? ' matching records' : ' records') + '</span><div class="dh-page-controls"><button type="button" onclick="changeDashboardHistoryPage(-1)" ' + (state.page <= 0 ? 'disabled' : '') + '>Previous</button><span class="dh-page-label">Page ' + (state.page + 1) + ' of ' + pageCount + '</span><button type="button" onclick="changeDashboardHistoryPage(1)" ' + (state.page >= pageCount - 1 ? 'disabled' : '') + '>Next</button></div></div>'
-      : '';
-    content.innerHTML = sheetHead + tableOrEmpty + pager;
-    bindViewSwitch(content);
+    var header = '<div class="dh-history-toolbar"><div class="dh-history-title-wrap"><div class="dh-history-title-line"><h2>' + title + '</h2><span class="dh-record-count">' + (model.records.length ? model.records.length.toLocaleString("en-US") + ' records' : (hasData ? 'source data' : 'empty')) + '</span></div><p>' + escapeHtml(model.note || "Saved records from this dashboard backup.") + '</p></div><div class="dh-actions"><button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy the selected records in a clean, labeled format" ' + (actionsEnabled ? '' : 'disabled') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download this section as CSV" ' + (hasData ? '' : 'disabled') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div>';
+    var rotation = "";
+    if (model.rotation && model.rotation.length){
+      rotation = '<div class="dh-rotation-strip"><div class="dh-rotation-label">Standby rotation</div><div class="dh-rotation-people">' + model.rotation.map(function(name,index){ return '<span class="dh-rotation-person"><b>' + (index+1) + '</b>' + escapeHtml(name) + '</span>'; }).join("") + '</div></div>';
+    }
+    var summaryHtml = summary ? '<div class="dh-summary-row">' + summary + '</div>' : '';
+    var cardsHtml = pageRecords.length ? '<div class="dh-record-grid">' + pageRecords.map(renderHistoryRecord).join("") + '</div>' : '';
+    var emptyHtml = !model.records.length
+      ? '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h5"></path></svg></div><strong>' + (hasData ? 'Saved values were kept unchanged' : 'No records in this section') + '</strong>' + escapeHtml(model.note || "The selected backup does not contain records for this section.") + '</div></div>'
+      : (!pageRecords.length ? '<div class="dh-state"><div class="dh-state-card"><strong>No matching records</strong>Try a shorter search or clear the search field.</div></div>' : '');
+    var from = filtered.length ? start+1 : 0;
+    var to = Math.min(start+state.pageSize,filtered.length);
+    var pager = filtered.length > state.pageSize
+      ? '<div id="dashboardHistoryPager" class="dh-card-pager"><span>Showing ' + from.toLocaleString("en-US") + '–' + to.toLocaleString("en-US") + ' of ' + filtered.length.toLocaleString("en-US") + (search ? ' matches' : ' records') + '</span><div class="dh-page-controls"><button type="button" onclick="changeDashboardHistoryPage(-1)" ' + (state.page<=0?'disabled':'') + '>Previous</button><span class="dh-page-label">Page ' + (state.page+1) + ' of ' + pageCount + '</span><button type="button" onclick="changeDashboardHistoryPage(1)" ' + (state.page>=pageCount-1?'disabled':'') + '>Next</button></div></div>'
+      : (filtered.length ? '<div class="dh-card-pager"><span>' + filtered.length.toLocaleString("en-US") + (search ? ' matching records' : ' records') + '</span></div>' : '');
+    content.innerHTML = header + rotation + summaryHtml + (cardsHtml || emptyHtml) + pager;
   }
   window.renderDashboardHistoryTable = renderDashboardHistoryTable;
   window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
@@ -13738,7 +13619,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   async function openDashboardHistory(){
     closeSideMenu();
-    state.view = "sheet"; // Reopening History should never unexpectedly show a derived summary.
+    state.view = "cards"; // Reopening History keeps the clean record-card view.
     state.open = true;
     if (state.snapshots.length){ reopenDashboardHistory(); return; }
     state.snapshots = [];
@@ -13949,5 +13830,83 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #dashboardHistoryTabs button:hover,#dashboardHistoryContent .dh-copy:hover,#dashboardHistoryContent .dh-download:hover{transform:none}
   #dashboardHistoryTable tbody tr:hover td{background:inherit}
 }
+
+/* Dashboard History — structured record cards; no spreadsheet grid UI. */
+#dashboardHistoryModal #dashboardHistoryTabs{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:12px 20px!important;background:#f5f8fc!important;border-bottom:1px solid #e2e9f2!important;scrollbar-width:thin!important;scrollbar-color:#b8c7da transparent!important}
+#dashboardHistoryModal #dashboardHistoryTabs button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;min-height:36px!important;padding:8px 14px!important;border:1px solid #d8e2ef!important;border-radius:999px!important;background:#fff!important;color:#53657d!important;font-size:10.5px!important;font-weight:800!important;line-height:1!important;white-space:nowrap!important;box-shadow:0 1px 2px rgba(22,45,79,.04)!important;transition:background .16s,border-color .16s,color .16s,box-shadow .16s!important}
+#dashboardHistoryModal #dashboardHistoryTabs button.active{background:#17396f!important;border-color:#17396f!important;color:#fff!important;box-shadow:0 3px 10px rgba(23,57,111,.18)!important}
+#dashboardHistoryModal #dashboardHistoryContent{display:flex!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;align-items:stretch!important;padding:17px 20px 20px!important;gap:14px!important;background:#f7f9fc!important;scrollbar-width:thin!important;overscroll-behavior:contain!important}
+#dashboardHistoryContent .dh-history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:0 0 auto;min-width:0;padding:1px 1px 4px}
+#dashboardHistoryContent .dh-history-title-wrap{min-width:0;flex:1 1 auto}
+#dashboardHistoryContent .dh-history-title-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dashboardHistoryContent .dh-history-title-line h2{margin:0;color:#152b4c;font-size:16px;font-weight:900;letter-spacing:-.025em;line-height:1.2}
+#dashboardHistoryContent .dh-record-count{display:inline-flex;align-items:center;min-height:23px;padding:4px 9px;border:1px solid #dbe5f1;border-radius:999px;background:#edf3fa;color:#395b88;font-size:9.5px;font-weight:850;white-space:nowrap}
+#dashboardHistoryContent .dh-history-title-wrap p{margin:5px 0 0;color:#78879b;font-size:10px;font-weight:550;line-height:1.4;max-width:760px}
+#dashboardHistoryContent .dh-history-toolbar .dh-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;flex-wrap:nowrap}
+#dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{height:36px;min-width:118px;padding:8px 12px;border-radius:9px;font-size:10px;font-weight:850}
+#dashboardHistoryContent .dh-summary-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+#dashboardHistoryContent .dh-summary-chip{display:inline-flex;align-items:center;gap:9px;min-height:31px;padding:6px 10px;border:1px solid #e0e8f2;border-radius:9px;background:#fff;color:#6c7d94;font-size:9.5px;font-weight:750}
+#dashboardHistoryContent .dh-summary-chip strong{color:#18385f;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
+#dashboardHistoryContent .dh-rotation-strip{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding:10px 12px;border:1px solid #eadfdb;border-radius:12px;background:linear-gradient(105deg,#fff9f6,#fff)}
+#dashboardHistoryContent .dh-rotation-label{color:#9b5b4a;font-size:9px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
+#dashboardHistoryContent .dh-rotation-people{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+#dashboardHistoryContent .dh-rotation-person{display:inline-flex;align-items:center;gap:6px;min-height:27px;padding:4px 9px;border:1px solid #f1d9d1;border-radius:999px;background:#fff;color:#6e493f;font-size:10px;font-weight:800}
+#dashboardHistoryContent .dh-rotation-person b{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f7e6e0;color:#985e4e;font-size:9px}
+#dashboardHistoryContent .dh-record-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start;gap:13px;flex:0 0 auto;min-width:0}
+#dashboardHistoryContent .dh-record-card{min-width:0;overflow:hidden;border:1px solid #dfe7f1;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(20,45,78,.045);transition:border-color .16s,box-shadow .16s,transform .16s}
+#dashboardHistoryContent .dh-record-card:hover{border-color:#bdcfe5;box-shadow:0 7px 18px rgba(20,45,78,.08);transform:translateY(-1px)}
+#dashboardHistoryContent .dh-record-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px 11px;border-bottom:1px solid #edf1f6;background:linear-gradient(180deg,#fff,#fbfcfe)}
+#dashboardHistoryContent .dh-record-heading{display:flex;align-items:center;gap:10px;min-width:0}
+#dashboardHistoryContent .dh-record-mark{display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto;border:1px solid #dce7f4;border-radius:10px;background:#f1f6fc;color:#315b91}
+#dashboardHistoryContent .dh-record-mark svg{width:17px;height:17px}
+#dashboardHistoryContent .dh-record-heading-text{min-width:0}
+#dashboardHistoryContent .dh-record-heading h3{margin:0;overflow-wrap:anywhere;color:#1b3151;font-size:12px;font-weight:900;line-height:1.25}
+#dashboardHistoryContent .dh-record-heading p{margin:3px 0 0;overflow-wrap:anywhere;color:#8290a3;font-size:9.5px;font-weight:650;line-height:1.3}
+#dashboardHistoryContent .dh-record-badges{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+#dashboardHistoryContent .dh-record-badge{display:inline-flex;align-items:center;min-height:21px;padding:4px 7px;border:1px solid #dce8f3;border-radius:999px;background:#f2f7fc;color:#48688e;font-size:8.5px;font-weight:850;white-space:nowrap}
+#dashboardHistoryContent .dh-record-group{padding:11px 13px 12px}
+#dashboardHistoryContent .dh-record-group+.dh-record-group{border-top:1px solid #eef2f7}
+#dashboardHistoryContent .dh-record-group-title{margin:0 0 8px;color:#8290a3;font-size:8.5px;font-weight:900;letter-spacing:.09em;line-height:1.2;text-transform:uppercase}
+#dashboardHistoryContent .dh-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#dashboardHistoryContent .dh-fact{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:53px;padding:8px 9px;border:1px solid #edf1f6;border-radius:9px;background:#f9fbfd}
+#dashboardHistoryContent .dh-fact-wide{grid-column:1/-1;align-items:flex-start}
+#dashboardHistoryContent .dh-fact-label{color:#8491a3;font-size:8.5px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+#dashboardHistoryContent .dh-fact-value{color:#263d5e;font-size:10.5px;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+#dashboardHistoryContent .dh-card-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:4px 2px 0;color:#718097;font-size:9.5px;font-weight:750}
+#dashboardHistoryContent .dh-card-pager .dh-page-controls{display:flex;align-items:center;gap:8px}
+#dashboardHistoryContent .dh-card-pager button{min-height:32px;padding:6px 12px;border:1px solid #d7e1ed;border-radius:8px;background:#fff;color:#34527c;font-size:9.5px;font-weight:850}
+#dashboardHistoryContent .dh-card-pager button:disabled{opacity:.4;cursor:not-allowed}
+#dashboardHistoryContent .dh-card-pager .dh-page-label{min-width:82px;text-align:center;color:#53657e;font-variant-numeric:tabular-nums}
+#dashboardHistoryContent .dh-state{flex:1 0 220px;min-height:220px;border:1px dashed #d6e0ec;border-radius:14px;background:#fff}
+#dashboardHistoryContent .dh-state-card{max-width:440px}
+@media(max-width:1000px){#dashboardHistoryContent .dh-history-toolbar{align-items:flex-start;flex-direction:column}#dashboardHistoryContent .dh-history-toolbar .dh-actions{width:100%;justify-content:flex-start}}
+@media(max-width:760px){
+  #dashboardHistoryModal #dashboardHistoryTabs{padding:9px 12px!important;gap:7px!important;min-height:48px!important;scroll-snap-type:x proximity!important;-webkit-overflow-scrolling:touch!important}
+  #dashboardHistoryModal #dashboardHistoryTabs button{min-height:35px!important;padding:8px 12px!important;font-size:10px!important;scroll-snap-align:start!important}
+  #dashboardHistoryModal #dashboardHistoryContent{padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px))!important;gap:11px!important}
+  #dashboardHistoryContent .dh-history-title-line h2{font-size:14px}
+  #dashboardHistoryContent .dh-history-title-wrap p{font-size:9.5px}
+  #dashboardHistoryContent .dh-history-toolbar .dh-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{width:100%;min-width:0;height:37px;padding:8px 7px;font-size:9.5px}
+  #dashboardHistoryContent .dh-record-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  #dashboardHistoryContent .dh-record-card{border-radius:12px}
+  #dashboardHistoryContent .dh-record-head{padding:11px 11px 9px}
+  #dashboardHistoryContent .dh-record-group{padding:9px 10px 10px}
+  #dashboardHistoryContent .dh-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #dashboardHistoryContent .dh-fact{min-height:49px;padding:7px 8px}
+  #dashboardHistoryContent .dh-fact-label{font-size:8px}
+  #dashboardHistoryContent .dh-fact-value{font-size:10px}
+  #dashboardHistoryContent .dh-rotation-strip{align-items:flex-start;flex-direction:column;gap:8px;padding:9px 10px}
+  #dashboardHistoryContent .dh-card-pager{align-items:stretch;flex-direction:column;gap:8px;padding-bottom:2px}
+  #dashboardHistoryContent .dh-card-pager .dh-page-controls{display:grid;grid-template-columns:1fr auto 1fr;width:100%}
+  #dashboardHistoryContent .dh-card-pager button{min-height:35px}
+}
+@media(max-width:380px){
+  #dashboardHistoryContent .dh-facts{grid-template-columns:minmax(0,1fr)}
+  #dashboardHistoryContent .dh-fact-wide{grid-column:auto}
+  #dashboardHistoryContent .dh-history-toolbar .dh-copy,#dashboardHistoryContent .dh-history-toolbar .dh-download{font-size:9px}
+}
+@media(hover:none){#dashboardHistoryContent .dh-record-card:hover{transform:none;box-shadow:0 2px 8px rgba(20,45,78,.045)}}
+
 </style>
 </body></html>
