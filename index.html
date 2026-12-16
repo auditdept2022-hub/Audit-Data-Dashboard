@@ -2297,6 +2297,60 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
     </div>
   </div>
   <div id="printArea"></div>
+
+  <style id="dashboard-history-style">
+    #dashboardHistoryModal{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(7,15,35,.68);backdrop-filter:blur(4px)}
+    #dashboardHistoryModal.hidden{display:none!important}
+    #dashboardHistoryCard{width:min(1180px,100%);max-height:min(92dvh,920px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:#fff;box-shadow:0 28px 80px rgba(0,0,0,.35)}
+    #dashboardHistoryModal .dh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;background:linear-gradient(110deg,#0f2547,#1d3f8f);color:#fff;flex-shrink:0}
+    #dashboardHistoryModal .dh-title{font-size:15px;font-weight:800;letter-spacing:-.02em}
+    #dashboardHistoryModal .dh-subtitle{font-size:10px;color:rgba(255,255,255,.66);font-weight:600;margin-top:2px}
+    #dashboardHistoryModal .dh-close{width:34px;height:34px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+    #dashboardHistoryModal .dh-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #e8edf5;background:#f8fafc;flex-shrink:0}
+    #dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{min-height:36px;border:1px solid #dbe3ef;border-radius:9px;background:#fff;padding:7px 10px;color:#1e293b;font-size:12px;font-weight:600;outline:none}
+    #dashboardHistoryModal .dh-select{flex:1 1 320px;min-width:180px;max-width:560px}
+    #dashboardHistoryModal .dh-search{flex:1 1 180px;min-width:140px}
+    #dashboardHistoryModal .dh-meta{font-size:10px;font-weight:700;color:#64748b}
+    #dashboardHistoryTabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:10px 16px 8px;border-bottom:1px solid #edf0f5;flex-shrink:0}
+    #dashboardHistoryTabs button{flex:0 0 auto;border:1px solid #dbe3ef;border-radius:999px;background:#fff;color:#536179;padding:7px 11px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}
+    #dashboardHistoryTabs button.active{background:#1d3f8f;border-color:#1d3f8f;color:#fff}
+    #dashboardHistoryContent{min-height:220px;overflow:auto;padding:12px 16px 16px;flex:1 1 auto}
+    #dashboardHistoryTableWrap{max-width:100%;overflow:auto;border:1px solid #e5eaf2;border-radius:10px;background:#fff}
+    #dashboardHistoryTable{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:10px;color:#334155}
+    #dashboardHistoryTable th{position:sticky;top:0;z-index:2;background:#eef2f8;color:#42516a;font-weight:800;white-space:nowrap;text-align:left;padding:8px 9px;border-bottom:1px solid #dce3ee}
+    #dashboardHistoryTable td{white-space:pre-wrap;overflow-wrap:anywhere;max-width:260px;padding:7px 9px;border-bottom:1px solid #eef1f6;vertical-align:top}
+    #dashboardHistoryTable td:first-child,#dashboardHistoryTable th:first-child{position:sticky;left:0;z-index:1;background:#f8fafc;color:#64748b;font-weight:800}
+    #dashboardHistoryTable th:first-child{z-index:3}
+    #dashboardHistoryTable tr:nth-child(even) td{background:#fbfcfe}
+    #dashboardHistoryTable tr:nth-child(even) td:first-child{background:#f5f7fb}
+    #dashboardHistoryPager{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 2px 0;font-size:10px;color:#64748b;font-weight:700}
+    #dashboardHistoryPager button{border:1px solid #dbe3ef;border-radius:8px;background:#fff;padding:6px 11px;color:#334155;font-size:10px;font-weight:800;cursor:pointer}
+    #dashboardHistoryPager button:disabled{opacity:.4;cursor:not-allowed}
+    .dh-state{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;color:#64748b;font-size:12px;font-weight:600}
+    .dh-state strong{display:block;color:#1e293b;font-size:14px;margin-bottom:5px}
+    @media(max-width:640px){#dashboardHistoryModal{padding:6px}#dashboardHistoryCard{max-height:96dvh;border-radius:14px}#dashboardHistoryModal .dh-head{padding:12px}#dashboardHistoryContent{padding:10px}#dashboardHistoryTabs{padding:9px 10px 7px}#dashboardHistoryModal .dh-controls{padding:9px 10px;gap:7px}}
+  </style>
+  <section id="dashboardHistoryModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dashboardHistoryTitle" aria-hidden="true">
+    <div id="dashboardHistoryCard">
+      <div class="dh-head">
+        <div class="min-w-0">
+          <div class="dh-title" id="dashboardHistoryTitle">Dashboard History · 2026</div>
+          <div class="dh-subtitle">Saved snapshots are read-only. Live dashboard data is not changed.</div>
+        </div>
+        <button type="button" class="dh-close" onclick="closeDashboardHistory()" aria-label="Close history">×</button>
+      </div>
+      <div class="dh-controls">
+        <select id="dashboardHistorySnapshotSelect" class="dh-select" aria-label="Select backup snapshot" onchange="selectDashboardHistorySnapshot(this.value)">
+          <option value="">No saved backups</option>
+        </select>
+        <input id="dashboardHistorySearch" class="dh-search" type="search" placeholder="Search this snapshot…" oninput="renderDashboardHistoryTable()" aria-label="Search snapshot data">
+        <span id="dashboardHistoryMeta" class="dh-meta"></span>
+      </div>
+      <div id="dashboardHistoryTabs" aria-label="Snapshot data sections"></div>
+      <div id="dashboardHistoryContent"><div class="dh-state"><div><strong>Select a year</strong>Choose a year from the History Archive menu.</div></div></div>
+    </div>
+  </section>
+
   <div id="toast" data-type="info" role="status" aria-live="polite">
     <div class="toast-icon" id="toastIcon">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4"></path><path d="M12 16h.01"></path><circle cx="12" cy="12" r="9"></circle></svg>
@@ -2449,6 +2503,10 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
             <span class="text-[11px] font-semibold normal-case whitespace-nowrap">Updating&hellip;</span>
           </span>
         </button>
+        <button id="backupDataBtn" type="button" onclick="createDashboardBackup()" title="Back up all dashboard source sheets" aria-label="Back up dashboard data" class="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-white/15 text-white/90 hover:text-white hover:bg-white/10 active:scale-95 transition-all duration-150 text-[11px] sm:text-sm font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path><path d="M4 7a8 8 0 0 1 14-3"></path></svg>
+          <span>Backup</span>
+        </button>
         <button id="authLogoutBtn" type="button" title="Log out" aria-label="Log out" class="hidden items-center gap-1.5 ml-1 pl-3 py-2 pr-2.5 border-l border-white/15 text-white/60 hover:text-white active:scale-95 cursor-pointer transition-colors duration-150 text-sm font-medium whitespace-nowrap">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" x2="12" y1="2" y2="12"></line></svg>
           <span id="authLogoutEmail" class="hidden"></span>
@@ -2526,6 +2584,27 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
           <span class="menu-tile-label">Drive Folder</span>
         </div>
       </div>
+      </details>
+      <details class="side-menu-group-details" open>
+        <summary class="side-menu-group-summary">
+          <span class="side-menu-group-title">History Archive</span>
+          <span class="side-menu-group-count">3</span>
+          <svg class="side-menu-group-chevron" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+        </summary>
+        <div class="menu-tile-grid">
+          <div role="button" tabindex="0" onclick="openDashboardHistory(2025)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2025);}" class="menu-tile cursor-pointer select-none">
+            <span class="menu-tile-icon" style="background:rgba(37,99,235,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-royalBlue shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
+            <span class="menu-tile-label">2025 History</span>
+          </div>
+          <div role="button" tabindex="0" onclick="openDashboardHistory(2026)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2026);}" class="menu-tile cursor-pointer select-none">
+            <span class="menu-tile-icon" style="background:rgba(5,150,105,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-accentEmerald shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
+            <span class="menu-tile-label">2026 History</span>
+          </div>
+          <div role="button" tabindex="0" onclick="openDashboardHistory(2027)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2027);}" class="menu-tile cursor-pointer select-none">
+            <span class="menu-tile-icon" style="background:rgba(217,119,6,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-accentAmber shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
+            <span class="menu-tile-label">2027 History</span>
+          </div>
+        </div>
       </details>
       <details class="side-menu-group-details" open>
         <summary class="side-menu-group-summary">
@@ -4864,7 +4943,7 @@ function dashboardCell(row,col){return col>=0&&row&&col<row.length?row[col]:unde
 function processExcelData(input){try{const workbook=input&&input.SheetNames&&input.Sheets?input:XLSX.read(new Uint8Array(input),{type:"array"});window.__sourceSheetData={};(workbook.SheetNames||[]).forEach(function(sheetName){const sourceSheet=workbook.Sheets&&workbook.Sheets[sheetName];window.__sourceSheetData[sheetName]=sourceSheet&&Array.isArray(sourceSheet)?sourceSheet:[]});window.__sourceSheetCoverage=Array.isArray(workbook.sourceCoverage)?workbook.sourceCoverage:[];window.__sourceSheetVersion=workbook.dataVersion||null;window.__sourceSheetReadMode=workbook.sourceReadMode||"unknown";let targetSheet=workbook.SheetNames.find(name=>name.toUpperCase().replace(/[\s_]/g,"").includes("AUDITDATA"))||workbook.SheetNames.find(name=>name.toUpperCase().replace(/[\s_]/g,"").includes("DASHBOARDDATA"))||workbook.SheetNames[0];const mainSheet=workbook.Sheets[targetSheet];const rawRows=sheetRowsOf(mainSheet);window.__fyOk=window.applyFindingYearsFromRows(rawRows);const tempBranchesMap={};const branchList=[];const branchNormalized=[];const NON_BRANCH_LABELS=["TOTAL","GRAND TOTAL","SUBTOTAL","TOTALS","BRANCH","BRANCHES",""];let matchedAny=false;let auditorMap={KARL:[],GENESIS:[],EDISON:[],LAURENCE:[]};const seenBranches=new Set;const parseSheetDate=val=>{if(val===void 0||val===null||val==="")return null;if(val instanceof Date)return isNaN(val.getTime())?null:val;if(!isNaN(val)&&Number(val)>1e4){const d=new Date(1899,11,30);d.setDate(d.getDate()+Number(val));return d}const d2=new Date(val);return isNaN(d2.getTime())?null:d2};const toDateInputValue=d=>{if(!d)return"";const mm=String(d.getMonth()+1).padStart(2,"0");const dd=String(d.getDate()).padStart(2,"0");return`${d.getFullYear()}-${mm}-${dd}`};let startIdx=1;let headerRowIndex=0;for(let i=0;i<Math.min(20,rawRows.length);i++)if(rawRows[i]){const hasBranches=rawRows[i].some(cell=>String(cell).toUpperCase().trim()==="BRANCHES");if(hasBranches){headerRowIndex=i;startIdx=i+1;break}}function findHeaderColIndex(headerRow,label){if(!headerRow)return-1;const upper=label.toUpperCase();for(let c=0;c<headerRow.length;c++)if(String(headerRow[c]||"").trim().toUpperCase()===upper)return c;return-1}const mainHeaderRow=rawRows[headerRowIndex]||[];const mainHeaders=buildDashboardHeaderResolver(rawRows,headerRowIndex);const branchColIdx=mainHeaders.findLabel(["BRANCHES","BRANCH"]);if(branchColIdx<0)throw new Error("Could not find the BRANCHES header. Keep the branch header name in the main data sheet.");const expectedDateColIdx=mainHeaders.findLabel(["EXPECTED DATE TO AUDIT"]);const upNextAuditorColIdx=mainHeaders.findLabel(["UP NEXT AUDITOR"]);const nextEngagementStatusColIdx=mainHeaders.findLabel(["NEXT ENGAGEMENT"]);const roundDateCols=[1,2,3,4].map(function(n){const ord=["1ST","2ND","3RD","4TH"][n-1];return mainHeaders.findLabel(["DATE OF "+ord+" ROTATION"])});const rotationAuditorCols=roundDateCols.map(function(dateCol,idx){if(dateCol<0)return -1;const lowerBound=idx>0&&roundDateCols[idx-1]>=0?roundDateCols[idx-1]:-1;for(let c=dateCol-1;c>lowerBound;c--){const label=String(mainHeaderRow[c]||"").trim();if(dashboardHeaderMatches(label,["AUDITOR","AUDITOR NAME","ASSIGNED AUDITOR"]))return c;}/* Some rotation auditor headers are merged/blank in exported rows; the date header still identifies its paired auditor cell immediately to the left. */return dateCol>0?dateCol-1:-1;});const EXPECTED_DATE_COL_IDX=expectedDateColIdx;const UP_NEXT_AUDITOR_COL_IDX=upNextAuditorColIdx;const ROTATION_START_COL_IDX=rotationAuditorCols[0];function lastThreePeriods(contextAliases,childAliases){return mainHeaders.discoverPeriods(contextAliases,childAliases).slice(-3)}const accountPeriods=lastThreePeriods(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"],null);const periods=accountPeriods.length?accountPeriods:lastThreePeriods(["NO OF REPO","NUMBER OF REPO","REPO COUNT","NO OF REPOSSESSION"],null);function metricCols(metricAliases){return periods.map(function(p){return mainHeaders.find([metricAliases],null,[p.key,p.label]);});}const servicePeriods=lastThreePeriods(["SERVICE"],null);const salesPeriods=lastThreePeriods(["SALES"],["INS","COD","CA","C.A."]);const salesMonthMaps=salesPeriods.map(function(p){return{key:p.key,label:p.label,ins:mainHeaders.find([["SALES"]],["INS","INSTALLMENT"],[p.key,p.label]),cod:mainHeaders.find([["SALES"]],["COD","CASH ON DELIVERY"],[p.key,p.label]),ca:mainHeaders.find([["SALES"]],["CA","C.A.","CREDIT ACCOUNT"],[p.key,p.label])}});const colMap={branch:branchColIdx,accounts:metricCols(["ACCOUNTS","NO OF ACCOUNTS","ACCOUNT COUNT"]),noRepo:metricCols(["NO OF REPO","NUMBER OF REPO","REPO COUNT","NO OF REPOSSESSION"]),repoRate:metricCols(["REPO RATE","REPOSSESSION RATE"]),efficiency:metricCols(["EFFICIENCY","EFFICIENCY RATE"]),collectionStatus:mainHeaders.findLabel(["COLLECTION STATUS","STATUS"],["COLLECTION"]),expectedIns:mainHeaders.find([["EXPECTED","EXPECTED SALES","SALES TARGET"]],["INS","INSTALLMENT","INSTALLMENT SALES"],null),expectedCod:mainHeaders.find([["EXPECTED","EXPECTED SALES","SALES TARGET"]],["COD","CASH ON DELIVERY"],null),salesStatus:mainHeaders.findLabel(["SALES STATUS","STATUS"],["SALES"]),serviceTarget:mainHeaders.findLabel(["SERVICE TARGET","TARGET","EXPECTED SERVICE"],["SERVICE"]),service:mainHeaders.findLabel(["SERVICE STATUS","STATUS"],["SERVICE"]),serviceMonths:servicePeriods.map(function(p){return mainHeaders.find([["SERVICE"]],null,[p.key,p.label]);}),findings:window.FINDING_YEARS.map(function(y){return mainHeaders.find([["FINDINGS","AUDIT FINDINGS"],[String(y)]],null,null)}),auditStatus:nextEngagementStatusColIdx>=0?nextEngagementStatusColIdx:mainHeaders.findLabel(["AUDIT STATUS","STATUS"],["AUDIT"])};const monthLabels=periods.map(function(p){return p.label||p.key;});while(monthLabels.length<3)monthLabels.unshift("Period "+(3-monthLabels.length));activeData.summary.trendLabels=monthLabels;const salesMonthLabels=salesMonthMaps.map(function(p){return p.label||p.key;});while(salesMonthLabels.length<3)salesMonthLabels.unshift(monthLabels[Math.max(0,2-salesMonthLabels.length)]||"Latest");activeData.summary.salesTrendLabels=salesMonthLabels;const serviceMonthLabels=servicePeriods.map(function(p){return p.label||p.key;});while(serviceMonthLabels.length<3)serviceMonthLabels.unshift(monthLabels[Math.max(0,2-serviceMonthLabels.length)]||"Latest");activeData.summary.serviceTrendLabels=serviceMonthLabels;const auditDataFinalExpectedMap={};const auditDataFinalHighlightMap={};const auditDataFinalFindingsMap={};const auditDataFinalSheetName=workbook.SheetNames.find(n=>n.toUpperCase().replace(/[\s_]/g,"").includes("AUDITDATA"));if(auditDataFinalSheetName){const auditDataFinalSheet=workbook.Sheets[auditDataFinalSheetName];const auditDataFinalRows=sheetRowsOf(auditDataFinalSheet);if(window.applyFindingYearsFromRows(auditDataFinalRows))window.__fyOk=true;let adfHeaderRowIndex=0;for(let i=0;i<Math.min(20,auditDataFinalRows.length);i++)if(auditDataFinalRows[i]&&auditDataFinalRows[i].some(cell=>String(cell).toUpperCase().trim()==="BRANCHES")){adfHeaderRowIndex=i;break}const adfHeaders=buildDashboardHeaderResolver(auditDataFinalRows,adfHeaderRowIndex);const adfBranchCol=adfHeaders.findLabel(["BRANCHES","BRANCH"]);const adfExpectedDateColIdx=adfHeaders.findLabel(["EXPECTED DATE TO AUDIT"]);const adfHighlightColIdx=adfHeaders.findLabel(["HIGHLIGHT"]);const adfFindingCols=window.FINDING_YEARS.map(function(y){return adfHeaders.find([["FINDINGS","AUDIT FINDINGS"],[String(y)]],null,null)});for(let i=adfHeaderRowIndex+1;i<auditDataFinalRows.length;i++){const r=auditDataFinalRows[i];if(!r||r.length===0)continue;const rawBranch=String(dashboardCell(r,adfBranchCol)||"").trim();if(!rawBranch)continue;if(adfExpectedDateColIdx>=0)auditDataFinalExpectedMap[normalizeName(rawBranch)]=r[adfExpectedDateColIdx];if(adfHighlightColIdx>=0)auditDataFinalHighlightMap[normalizeName(rawBranch)]=String(r[adfHighlightColIdx]||"").trim().toLowerCase();auditDataFinalFindingsMap[normalizeName(rawBranch)]=adfFindingCols.map(function(col){return parseInt(dashboardCell(r,col))||0;})}}for(let i=startIdx;i<rawRows.length;i++){const row=rawRows[i];if(!row||row.length===0)continue;const rawName=String(dashboardCell(row,branchColIdx)||"").trim();if(!rawName)continue;const normalizedInput=normalizeName(rawName);if(NON_BRANCH_LABELS.includes(normalizedInput))continue;let matchedIndex=branchNormalized.indexOf(normalizedInput);if(matchedIndex===-1){matchedIndex=branchList.length;branchList.push(rawName);branchNormalized.push(normalizedInput);tempBranchesMap[rawName]={name:rawName,accountsMar:0,accountsApr:0,accountsMay:0,effMar:0,effApr:0,effLatest:0,collection:"Stable",sales:"Stable",service:"Target",repoRate:0,repoRateMar:0,repoRateApr:0,repoRateLatest:0,noOfRepo:0,noOfRepoMar:0,noOfRepoApr:0,noOfRepoLatest:0,findings2024:0,findings2025:0,findings2026:0,auditStatus:"PENDING",auditor:"UNASSIGNED",assignedAuditorRaw:"UNASSIGNED",highlightColor:"",salesMar:{ins:0,cod:0,ca:0},salesApr:{ins:0,cod:0,ca:0},salesMay:{ins:0,cod:0,ca:0},expectedIns:0,expectedCod:0,serviceTarget:0,serviceMar:0,serviceApr:0,serviceMay:0}}const branchName=branchList[matchedIndex];if(seenBranches.has(branchName))continue;seenBranches.add(branchName);matchedAny=true;let colStat=String(dashboardCell(row,colMap.collectionStatus)||"").trim().toLowerCase();let finalColStat="Stable";if(colStat.includes("improv")||colStat.includes("target"))finalColStat="Improving";else if(colStat.includes("declin"))finalColStat="Declining";else if(colStat.includes("recov"))finalColStat="Recovering";let saleStat=String(dashboardCell(row,colMap.salesStatus)||"").trim().toLowerCase();let finalSaleStat="Stable";if(saleStat.includes("improv"))finalSaleStat="Improving";else if(saleStat.includes("declin"))finalSaleStat="Declining";let servStat=String(dashboardCell(row,colMap.service)||"").trim().toLowerCase();let finalServStat="Target";if(servStat.includes("declin"))finalServStat="Declining";let auditStatRaw=String(dashboardCell(row,colMap.auditStatus)||"").trim().toUpperCase();let finalAuditStat="PENDING";if(auditStatRaw.includes("DONE"))finalAuditStat="DONE";else if(auditStatRaw.includes("FOR AUDIT"))finalAuditStat="FOR AUDIT";const upNextAuditor=String(row[UP_NEXT_AUDITOR_COL_IDX]||"UNASSIGNED").trim();const expectedDateRawCell=Object.prototype.hasOwnProperty.call(auditDataFinalExpectedMap,normalizedInput)?auditDataFinalExpectedMap[normalizedInput]:row[EXPECTED_DATE_COL_IDX];const expectedDateParsed=parseSheetDate(expectedDateRawCell);const highlightRaw=Object.prototype.hasOwnProperty.call(auditDataFinalHighlightMap,normalizedInput)?auditDataFinalHighlightMap[normalizedInput]:"";const highlightColor=["green","yellow","red","blue"].includes(highlightRaw)?highlightRaw:"";const assignmentRoundDefs=[1,2,3,4].map(function(roundIndex){return{round:roundIndex,auditor:dashboardCell(row,rotationAuditorCols[roundIndex-1]),date:dashboardCell(row,roundDateCols[roundIndex-1])};});const assignmentRounds={};assignmentRoundDefs.forEach(rd=>{const auditorName=String(rd.auditor||"").trim();const parsedDate=parseSheetDate(rd.date);assignmentRounds[rd.round]={round:rd.round,auditor:auditorName,dateInput:toDateInputValue(parsedDate),dateRaw:parsedDate?parsedDate.getTime():null}});const parseRepoPct=raw=>{if(raw===void 0||raw===null||raw==="")return 0;let val=parseFloat(String(raw).replace("%",""));if(isNaN(val))return 0;return val<1?val*100:val};let repoRateMarParsed=parseRepoPct(dashboardCell(row,colMap.repoRate[0]));let repoRateAprParsed=parseRepoPct(dashboardCell(row,colMap.repoRate[1]));let repoRateLatestParsed=parseRepoPct(dashboardCell(row,colMap.repoRate[2]));let noOfRepoMarParsed=parseInt(dashboardCell(row,colMap.noRepo[0]))||0;let noOfRepoAprParsed=parseInt(dashboardCell(row,colMap.noRepo[1]))||0;let noOfRepoLatestParsed=parseInt(dashboardCell(row,colMap.noRepo[2]))||0;const parseEffPct=raw=>{if(raw===void 0||raw===null||raw==="")return 0;const hasPct=String(raw).indexOf("%")!==-1;const val=parseFloat(String(raw).replace("%",""));if(isNaN(val))return 0;return Math.round(!hasPct&&val>0&&val<=2?val*100:val)};let effMarParsed=parseEffPct(dashboardCell(row,colMap.efficiency[0]));let effAprParsed=parseEffPct(dashboardCell(row,colMap.efficiency[1]));let effLatestParsed=parseEffPct(dashboardCell(row,colMap.efficiency[2]));tempBranchesMap[branchName]={name:branchName,accountsMar:parseInt(dashboardCell(row,colMap.accounts[0]))||0,accountsApr:parseInt(dashboardCell(row,colMap.accounts[1]))||0,accountsMay:parseInt(dashboardCell(row,colMap.accounts[2]))||0,repoRate:repoRateLatestParsed,repoRateMar:repoRateMarParsed,repoRateApr:repoRateAprParsed,repoRateLatest:repoRateLatestParsed,noOfRepo:noOfRepoLatestParsed,noOfRepoMar:noOfRepoMarParsed,noOfRepoApr:noOfRepoAprParsed,noOfRepoLatest:noOfRepoLatestParsed,effMar:effMarParsed,effApr:effAprParsed,effLatest:effLatestParsed,collection:finalColStat,sales:finalSaleStat,collectionKnown:colStat!=="",salesKnown:saleStat!=="",serviceKnown:servStat!=="",serviceTarget:parseInt(dashboardCell(row,colMap.serviceTarget))||0,serviceMar:parseInt(dashboardCell(row,colMap.serviceMonths[0]))||0,serviceApr:parseInt(dashboardCell(row,colMap.serviceMonths[1]))||0,serviceMay:parseInt(dashboardCell(row,colMap.serviceMonths[2]))||0,service:finalServStat,findings2024:Object.prototype.hasOwnProperty.call(auditDataFinalFindingsMap,normalizedInput)?auditDataFinalFindingsMap[normalizedInput][0]:parseInt(dashboardCell(row,colMap.findings[0]))||0,findings2025:Object.prototype.hasOwnProperty.call(auditDataFinalFindingsMap,normalizedInput)?auditDataFinalFindingsMap[normalizedInput][1]:parseInt(dashboardCell(row,colMap.findings[1]))||0,findings2026:Object.prototype.hasOwnProperty.call(auditDataFinalFindingsMap,normalizedInput)?auditDataFinalFindingsMap[normalizedInput][2]:parseInt(dashboardCell(row,colMap.findings[2]))||0,auditStatus:finalAuditStat,auditor:upNextAuditor,assignedAuditorRaw:upNextAuditor,highlightColor:highlightColor,salesMar:{ins:parseInt(dashboardCell(row,salesMonthMaps[0]&&salesMonthMaps[0].ins))||0,cod:parseInt(dashboardCell(row,salesMonthMaps[0]&&salesMonthMaps[0].cod))||0,ca:parseInt(dashboardCell(row,salesMonthMaps[0]&&salesMonthMaps[0].ca))||0},salesApr:{ins:parseInt(dashboardCell(row,salesMonthMaps[1]&&salesMonthMaps[1].ins))||0,cod:parseInt(dashboardCell(row,salesMonthMaps[1]&&salesMonthMaps[1].cod))||0,ca:parseInt(dashboardCell(row,salesMonthMaps[1]&&salesMonthMaps[1].ca))||0},salesMay:{ins:parseInt(dashboardCell(row,salesMonthMaps[2]&&salesMonthMaps[2].ins))||0,cod:parseInt(dashboardCell(row,salesMonthMaps[2]&&salesMonthMaps[2].cod))||0,ca:parseInt(dashboardCell(row,salesMonthMaps[2]&&salesMonthMaps[2].ca))||0},expectedIns:parseInt(dashboardCell(row,colMap.expectedIns))||0,expectedCod:parseInt(dashboardCell(row,colMap.expectedCod))||0,expectedAuditDateInput:toDateInputValue(expectedDateParsed),assignmentRounds:assignmentRounds}}activeData.branchAuditSchedule={};const rotationSheetName=workbook.SheetNames.find(n=>n.toUpperCase().replace(/\\s/g,"").includes("ROTATION"));if(rotationSheetName){const rotationSheet=workbook.Sheets[rotationSheetName];const rotRows=sheetRowsOf(rotationSheet);auditorMap={KARL:[],GENESIS:[],EDISON:[],LAURENCE:[]};const parseRotationDate=val=>{if(val===void 0||val===null||val==="")return null;if(val instanceof Date)return isNaN(val.getTime())?null:val;if(!isNaN(val)&&Number(val)>1e4){const d=new Date(1899,11,30);d.setDate(d.getDate()+Number(val));return d}const d2=new Date(val);return isNaN(d2.getTime())?null:d2};const branchLastAudit={};const branchAuditSchedule={};for(let i=1;i<rotRows.length;i++){const r=rotRows[i];if(!r||r.length===0)continue;const parseAuditorCell=(cellValue,auditorName)=>{if(cellValue){let rawVal=String(cellValue).trim();if(rawVal&&isNaN(rawVal)&&rawVal.length>2){let normalizedInput=normalizeName(rawVal);let matchIdx=branchNormalized.indexOf(normalizedInput);if(matchIdx!==-1)auditorMap[auditorName].push(branchList[matchIdx])}}};parseAuditorCell(r[13],"KARL");parseAuditorCell(r[15],"GENESIS");parseAuditorCell(r[17],"EDISON");parseAuditorCell(r[19],"LAURENCE");const rawBranch=String(r[1]||"").trim();if(!rawBranch)continue;const normalizedBranch=normalizeName(rawBranch);const branchIdx=branchNormalized.indexOf(normalizedBranch);if(branchIdx===-1)continue;const branchName=branchList[branchIdx];const candidatePairs=[{round:1,auditor:r[2],date:r[3]},{round:2,auditor:r[4],date:r[5]},{round:3,auditor:r[6],date:r[7]},{round:4,auditor:r[8],date:r[9]}];const scheduleRounds=[];candidatePairs.forEach(pair=>{const auditorName=String(pair.auditor||"").trim();const parsedDate=parseRotationDate(pair.date);if(!auditorName&&!parsedDate)return;scheduleRounds.push({round:pair.round,auditor:auditorName||"Unassigned",date:parsedDate?parsedDate.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):null,dateRaw:parsedDate?parsedDate.getTime():null});if(auditorName&&parsedDate){const existing=branchLastAudit[branchName];if(!existing||parsedDate>existing.date)branchLastAudit[branchName]={auditor:auditorName,date:parsedDate}}});if(scheduleRounds.length>0){let prevDateRaw=null;scheduleRounds.forEach(rnd=>{if(rnd.dateRaw!==null){rnd.intervalDays=prevDateRaw!==null?Math.round((rnd.dateRaw-prevDateRaw)/864e5):null;prevDateRaw=rnd.dateRaw}else rnd.intervalDays=null});branchAuditSchedule[branchName]={rowId:r[0]!==void 0?r[0]:null,note:r[10]!==void 0?String(r[10]||"").trim():"",rounds:scheduleRounds}}}const colVName=String(rotRows[1]&&rotRows[1][21]||"").trim().toUpperCase();if(colVName){const colVBranches=[];for(let vi=2;vi<rotRows.length;vi++){const rawVBranch=String(rotRows[vi]&&rotRows[vi][21]||"").trim();if(!rawVBranch)continue;const normalizedVBranch=normalizeName(rawVBranch);const vMatchIdx=branchNormalized.indexOf(normalizedVBranch);colVBranches.push(vMatchIdx!==-1?branchList[vMatchIdx]:rawVBranch)}if(colVBranches.length>0){if(!auditorMap[colVName])auditorMap[colVName]=[];auditorMap[colVName].push(...colVBranches)}}Object.keys(branchLastAudit).forEach(branchName=>{const branchObj=tempBranchesMap[branchName];if(!branchObj)return;const ownRounds=branchObj.assignmentRounds||{};const ownDated=Object.values(ownRounds).filter(r=>r.dateRaw);if(ownDated.length>0)return;const info=branchLastAudit[branchName];branchObj.auditor=info.auditor;branchObj.lastAuditDate=info.date.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});branchObj.lastAuditDateRaw=info.date.getTime()});Object.keys(tempBranchesMap).forEach(branchName=>{const branchObj=tempBranchesMap[branchName];const ownRounds=branchObj.assignmentRounds||{};const dated=Object.values(ownRounds).filter(r=>r.dateRaw&&r.auditor);if(dated.length===0)return;dated.sort((a,b)=>b.dateRaw-a.dateRaw);const latest=dated[0];const rotLatest=branchLastAudit[branchName];if(rotLatest&&rotLatest.date&&rotLatest.date.getTime()>latest.dateRaw&&Math.floor(rotLatest.date.getTime()/864e5)!==Math.floor(latest.dateRaw/864e5)){branchObj.auditor=rotLatest.auditor;branchObj.lastAuditDate=rotLatest.date.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});branchObj.lastAuditDateRaw=rotLatest.date.getTime();return}branchObj.auditor=latest.auditor;const d=new Date(latest.dateRaw);branchObj.lastAuditDate=d.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});branchObj.lastAuditDateRaw=latest.dateRaw});activeData.branchAuditSchedule=branchAuditSchedule}let dataAuditSheetName=workbook.SheetNames.find(n=>n.toUpperCase().replace(/[\s_]/g,"").includes("AUDITREPORT"));activeData.dataAudit={};if(dataAuditSheetName){const daSheet=workbook.Sheets[dataAuditSheetName];const daRows=sheetRowsOf(daSheet);for(let i=1;i<daRows.length;i++){const r=daRows[i];if(!r||!r[0])continue;const branchName=normalizeName(String(r[0]).trim());const auditor=String(r[1]||"").trim();const remark=String(r[2]||"").trim();const matchIdx=branchNormalized.indexOf(branchName);if(matchIdx!==-1){const bName=branchList[matchIdx];if(!activeData.dataAudit[bName])activeData.dataAudit[bName]=[];activeData.dataAudit[bName].push({auditor:auditor,remark:remark,rowIndex:i+1})}}}let auditFindingsSheetName=workbook.SheetNames.find(n=>n.toUpperCase().replace(/[\s_]/g,"").includes("AUDITFINDINGS"));activeData.auditFindingsDetail={};if(auditFindingsSheetName){const afSheet=workbook.Sheets[auditFindingsSheetName];const afRows=sheetRowsOf(afSheet);const excelSerialToISO=val=>{if(val===void 0||val===null||val==="")return"";if(val instanceof Date)return __isoLocal(val);if(!isNaN(val)&&Number(val)>1e4){const d=new Date(1899,11,30);d.setDate(d.getDate()+Number(val));return __isoLocal(d)}const d2=new Date(val);return isNaN(d2.getTime())?String(val):__isoLocal(d2)};for(let i=1;i<afRows.length;i++){const r=afRows[i];if(!r||!r[1])continue;const branchRaw=String(r[1]).trim();let matchIdx=branchNormalized.indexOf(normalizeName(branchRaw));if(matchIdx===-1){const codes=branchRaw.toUpperCase().match(/\b(?:SE|BR)\s*\d{3,}\b/g)||[];const candidates=[];codes.forEach(code=>{const token=code.replace(/\s+/g,"");branchNormalized.forEach((normalizedName,idx)=>{if(normalizedName.indexOf(token)>=0&&candidates.indexOf(idx)===-1)candidates.push(idx)})});if(candidates.length===1)matchIdx=candidates[0]}if(matchIdx===-1)continue;const bName=branchList[matchIdx];const dateVal=excelSerialToISO(r[0]);const category=String(r[2]||"").trim();const finding=String(r[3]||"").trim();const colEYear=parseInt(r[4],10);const yearVal=!isNaN(colEYear)?colEYear:dateVal?new Date(dateVal).getFullYear():null;if(!activeData.auditFindingsDetail[bName])activeData.auditFindingsDetail[bName]=[];activeData.auditFindingsDetail[bName].push({date:dateVal,category:category,finding:finding,year:yearVal,rowIndex:i+1})}}if(matchedAny){activeData.branches=branchList.slice().sort((a,b)=>a.localeCompare(b)).map(b=>tempBranchesMap[b]);activeData.auditors=Object.keys(auditorMap).map(aud=>({name:aud,count:auditorMap[aud].length,branches:auditorMap[aud]})).filter(aud=>aud.count>0||["KARL","GENESIS","EDISON","LAURENCE"].includes(aud.name)).sort((a,b)=>b.count-a.count);const emergencySheetName=workbook.SheetNames.find(n=>n.toUpperCase().replace(/\s/g,"").includes("AUDITORSEMERGENCY"))||workbook.SheetNames.find(n=>n.toUpperCase().includes("EMERGENCY"));activeData.emergencyHistory=[];if(emergencySheetName){const emergencySheet=workbook.Sheets[emergencySheetName];const emRows=sheetRowsOf(emergencySheet);let emerAuditor="";if(emergencySheet["A2"]&&emergencySheet["A2"].v)emerAuditor=String(emergencySheet["A2"].v).trim().toUpperCase();else if(emRows.length>1&&emRows[1][0])emerAuditor=String(emRows[1][0]).trim().toUpperCase();if(emerAuditor)activeData.summary.emergencyAuditor=emerAuditor;const rotationCycle=[];for(let ri=1;ri<emRows.length;ri++){const cellVal=emRows[ri]?String(emRows[ri][0]||"").trim():"";if(!cellVal)break;rotationCycle.push(cellVal.toUpperCase())}activeData.emergencyRotationCycle=rotationCycle;for(let i=1;i<emRows.length;i++){const r=emRows[i];if(!r)continue;const dVal=r[3]!==void 0?String(r[3]).trim():"";const eVal=r[4]!==void 0?String(r[4]).trim():"";let fValRaw=r[5]!==void 0?String(r[5]).trim():"";let fVal=fValRaw;if(fValRaw){let d;if(!isNaN(fValRaw)&&Number(fValRaw)>1e4){d=new Date(1899,11,30);d.setDate(d.getDate()+Number(fValRaw))}else d=new Date(fValRaw);if(!isNaN(d.getTime())){const months=["January","February","March","April","May","June","July","August","September","October","November","December"];fVal=`${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`}}const gVal=r[6]!==void 0?String(r[6]).trim():"";if((dVal||eVal||fVal)&&dVal.toUpperCase()!=="AUDITOR")activeData.emergencyHistory.push({auditor:dVal,branch:eVal,details:fVal,remark:gVal})}activeData.emergencyHistory.reverse()}updateCalculations();initDashboard();saveDashboardDataToCache()}else showToast("No matching branches found. Check if AUDIT DATA (FINAL) columns match layout.")}catch(err){console.error(err);showToast("Error reading spreadsheet structure.")}}function fetchJSONP(url,timeoutMs){return new Promise(function(resolve,reject){const callbackName="jsonpCb_"+Date.now()+"_"+Math.floor(Math.random()*1e5);const script=document.createElement("script");let done=false;const __t0=performance.now();function cleanup(keepNoopCallback){done=true;if(keepNoopCallback)window[callbackName]=function(){delete window[callbackName]};else delete window[callbackName];if(script.parentNode)script.parentNode.removeChild(script);clearTimeout(timer)}const timer=setTimeout(function(){if(done)return;cleanup(true);console.warn("[dashboard-timing] JSONP TIMED OUT after "+Math.round(performance.now()-__t0)+"ms (limit "+(timeoutMs||8e3)+"ms)");const te=new Error("JSONP timed out");te.isTimeout=true;reject(te)},timeoutMs||8e3);window[callbackName]=function(data){if(done)return;cleanup();Math.round(performance.now()-__t0);resolve(data)};script.onerror=function(){if(done)return;cleanup();console.warn("[dashboard-timing] JSONP script failed to load after "+Math.round(performance.now()-__t0)+"ms");reject(new Error("JSONP script failed to load"))};script.onload=function(){if(done)return;cleanup();console.warn("[dashboard-timing] JSONP script loaded but returned no data after "+Math.round(performance.now()-__t0)+"ms");const be=new Error("JSONP script failed to load (the server did not return data)");be.isBadResponse=true;reject(be)};const sep=url.indexOf("?")===-1?"?":"&";script.src=url+sep+"callback="+callbackName;document.body.appendChild(script)})}async function fetchDirect(url,ms){const controller=new AbortController;const timeoutMs=ms||6e3;const timer=setTimeout(()=>{const reason=typeof DOMException!=="undefined"?new DOMException("Request timed out after "+Math.round(timeoutMs/1e3)+"s","TimeoutError"):new Error("Request timed out after "+Math.round(timeoutMs/1e3)+"s");controller.abort(reason)},timeoutMs);const __t0=performance.now();try{const res=await fetch(url,{signal:controller.signal,cache:"no-store"});if(!res.ok){let bodySnippet="";try{const text=await res.text();bodySnippet=text?text.slice(0,200).replace(/\s+/g," ").trim():""}catch(readErr){}const looksLikeLogin=/accounts\.google\.com|ServiceLogin|<title>Sign in/i.test(bodySnippet);const hint=looksLikeLogin?' — this looks like a Google sign-in page, which usually means the Apps Script deployment’s "Who has access" setting isn’t "Anyone."':"";console.warn("[dashboard-timing] direct fetch got HTTP "+res.status+" "+res.statusText+(bodySnippet?": "+bodySnippet:""));throw new Error("Server responded with "+res.status+" "+res.statusText+hint)}const rawText=await res.text();let json;try{json=JSON.parse(rawText)}catch(parseErr){const snippet=rawText.slice(0,200).replace(/\s+/g," ").trim();const looksLikeLogin=/accounts\.google\.com|ServiceLogin|<title>Sign in/i.test(snippet);const hint=looksLikeLogin?'Got a Google sign-in page instead of data — the Apps Script deployment’s "Who has access" setting probably isn’t "Anyone."':"Server response wasn’t valid JSON"+(snippet?": "+snippet:".");console.warn("[dashboard-timing] direct fetch got non-JSON 200 response: "+snippet);throw new Error(hint)}Math.round(performance.now()-__t0);return json}catch(err){const isAbort=err&&(err.name==="AbortError"||err.name==="TimeoutError");const friendly=isAbort?function(){const te=new Error("Request timed out after "+Math.round(timeoutMs/1e3)+"s — please try again.");te.isTimeout=true;return te}():err;console.warn("[dashboard-timing] direct fetch failed after "+Math.round(performance.now()-__t0)+"ms: "+err);throw friendly}finally{clearTimeout(timer)}}const AUDITOR_NAMES=["KARL","GENESIS","EDISON","LAURENCE"];const defaultAppsScriptUrl="https://script.google.com/macros/s/AKfycbwdvLpkZHgUVVETh6ez5nQRwwSFXz81Jh3e7v1kxgIEpRxN9rXAGgQAyFzCqqW4FejgXQ/exec";const quickLinksAppsScriptUrl=defaultAppsScriptUrl;let pendingQuickLink=null;const QUICKLINK_AUTH_CACHE_MS=4*60*1e3;let quickLinkAuthCache={ok:false,at:0};function quickLinkAuthCacheIsFresh(){return quickLinkAuthCache.ok&&Date.now()-quickLinkAuthCache.at<QUICKLINK_AUTH_CACHE_MS}window.prewarmQuickLinksAuthorization=async function(){try{if(quickLinkAuthCacheIsFresh())return;const idToken=window.getCurrentIdToken?await window.getCurrentIdToken():null;if(!idToken)return;let checkUrl=quickLinksAppsScriptUrl+"?action=list&idToken="+encodeURIComponent(idToken);const ctl=typeof AbortController!=="undefined"?new AbortController():null;const timer=setTimeout(function(){try{if(ctl)ctl.abort()}catch(e){}},8000);try{const resp=await fetch(checkUrl,ctl?{signal:ctl.signal}:undefined);const json=await resp.json();if(json&&json.success)quickLinkAuthCache={ok:true,at:Date.now()}}finally{clearTimeout(timer)}}catch(e){}};window.openQuickLink=function(id,label){pendingQuickLink={id:id,label:label};openQuickLinkPasswordGate();if(typeof window.closeSideMenu==="function")window.closeSideMenu()};function openQuickLinkPasswordGate(){const modal=document.getElementById("quickLinkPasswordModal");const input=document.getElementById("quickLinkPasswordInput");const err=document.getElementById("quickLinkPasswordError");const userLabel=document.getElementById("quickLinkPasswordUserLabel");const nameLabel=document.getElementById("quickLinkPasswordLinkLabel");if(!modal||!input)return;err.classList.add("hidden");input.value="";if(userLabel)userLabel.textContent=typeof window.getCurrentUserEmail==="function"&&window.getCurrentUserEmail()||"unknown user";if(nameLabel&&pendingQuickLink)nameLabel.textContent=pendingQuickLink.label;setQuickLinkPasswordSubmitting(false);modal.classList.remove("hidden");setTimeout(function(){input.focus()},50)}window.cancelQuickLinkPassword=function(){const modal=document.getElementById("quickLinkPasswordModal");if(modal)modal.classList.add("hidden");pendingQuickLink=null};function setQuickLinkPasswordSubmitting(isSubmitting){const btn=document.getElementById("quickLinkPasswordSubmitBtn");const label=document.getElementById("quickLinkPasswordSubmitLabel");const input=document.getElementById("quickLinkPasswordInput");if(btn)btn.disabled=isSubmitting;if(input)input.disabled=isSubmitting;if(label)label.textContent=isSubmitting?"Verifying…":"Unlock & Open"}function quickLinkPasswordErrorMessage(reason){if(reason==="not-signed-in")return"You’re not signed in — please sign in first.";if(reason==="auth/too-many-requests")return"Too many attempts. Please wait a moment and try again.";if(reason==="auth/network-request-failed")return"Network error — check your connection and try again.";return"Incorrect password. Try again."}window.submitQuickLinkPassword=async function(){const pending=pendingQuickLink;const input=document.getElementById("quickLinkPasswordInput");const err=document.getElementById("quickLinkPasswordError");if(!pending||!input){window.cancelQuickLinkPassword();return}if(typeof window.reauthenticateCurrentUser!=="function"){err.textContent="Password check is unavailable right now.";err.classList.remove("hidden");return}setQuickLinkPasswordSubmitting(true);const result=await window.reauthenticateCurrentUser(input.value);if(!result||!result.ok){setQuickLinkPasswordSubmitting(false);err.textContent=quickLinkPasswordErrorMessage(result&&result.reason);err.classList.remove("hidden");input.value="";input.focus();return}try{const idToken=window.getCurrentIdToken?await window.getCurrentIdToken():null;if(!idToken)throw new Error("No ID token available.");if(quickLinkAuthCacheIsFresh());else{let checkUrl=quickLinksAppsScriptUrl+"?action=list&idToken="+encodeURIComponent(idToken);const checkResp=await fetch(checkUrl);const checkJson=await checkResp.json();if(!checkJson||!checkJson.success){setQuickLinkPasswordSubmitting(false);err.textContent="Access denied. Not authorized.";err.classList.remove("hidden");return}quickLinkAuthCache={ok:true,at:Date.now()}}const modal=document.getElementById("quickLinkPasswordModal");if(pending.id==="opex"){window.navigateToSubApp("Opex.html");if(modal)modal.classList.add("hidden");pendingQuickLink=null;setQuickLinkPasswordSubmitting(false);return}if(pending.id==="partsrequest"){window.navigateToSubApp("Parts_Request.html");if(modal)modal.classList.add("hidden");pendingQuickLink=null;setQuickLinkPasswordSubmitting(false);return}let openUrl=quickLinksAppsScriptUrl+"?action=open&id="+encodeURIComponent(pending.id)+"&idToken="+encodeURIComponent(idToken);window.open(openUrl,"_blank","noopener");if(modal)modal.classList.add("hidden");pendingQuickLink=null}catch(e2){console.error("Opening quick link failed:",e2);if(typeof showToast==="function")showToast("Couldn't open that link — please try again.")}finally{setQuickLinkPasswordSubmitting(false)}};function buildWorkbookFromAppsScript(json){const sheetMap={auditData:"AUDIT DATA (FINAL)",auditRotation:"AUDIT ROTATION (FINAL)",auditorsEmergency:"AUDITORS EMERGENCY",dashboardData:"DASHBOARDDATA",auditReport:"AUDIT REPORT",auditFindings:"AUDIT FINDINGS"};const wb={SheetNames:[],Sheets:{},sourceCoverage:Array.isArray(json&&json.sourceCoverage)?json.sourceCoverage:[],sourceReadMode:json&&json.sourceReadMode||"unknown",dataVersion:json&&json.dataVersion||null};Object.keys(sheetMap).forEach(function(key){const sheetName=sheetMap[key];wb.SheetNames.push(sheetName);wb.Sheets[sheetName]=Array.isArray(json&&json[key])?json[key]:[]});return wb}
 const REQUIRED_DASHBOARD_SOURCE_SHEETS=[{name:"AUDIT DATA (FINAL)"},{name:"AUDIT ROTATION (FINAL)"},{name:"AUDITORS EMERGENCY"},{name:"DASHBOARDDATA"},{name:"AUDIT REPORT"},{name:"AUDIT FINDINGS"}];
 function hasCompleteSourceSnapshot(){return!!(window.__sourceSheetData&&REQUIRED_DASHBOARD_SOURCE_SHEETS.every(function(item){return Object.prototype.hasOwnProperty.call(window.__sourceSheetData,item.name)&&Array.isArray(window.__sourceSheetData[item.name]);}));}
-const LEARNED_TRANSPORT_KEY="auditDashboard_learnedTransport_v2";const LEARNED_TRANSPORT_TTL_MS=10*60*1e3;let learnedTransport=function(){try{const raw=localStorage.getItem(LEARNED_TRANSPORT_KEY);if(!raw)return null;if(raw==="direct"||raw==="jsonp")return null;const parsed=JSON.parse(raw);if(!parsed||parsed.v!=="direct"&&parsed.v!=="jsonp")return null;if(!parsed.ts||Date.now()-parsed.ts>LEARNED_TRANSPORT_TTL_MS)return null;return parsed.v}catch(e){return null}}();function setLearnedTransport(v){learnedTransport=v;try{if(v)localStorage.setItem(LEARNED_TRANSPORT_KEY,JSON.stringify({v:v,ts:Date.now()}));else localStorage.removeItem(LEARNED_TRANSPORT_KEY)}catch(e){}}const DIRECT_FETCH_TIMEOUT_MS=18e3;const JSONP_FETCH_TIMEOUT_MS=2e4;const FAST_PATH_DIRECT_TIMEOUT_MS=8e3;const HEAVY_DIRECT_FETCH_TIMEOUT_MS=55e3;const HEAVY_JSONP_FETCH_TIMEOUT_MS=58e3;const AUTOLOAD_DIRECT_FETCH_TIMEOUT_MS=35e3;const AUTOLOAD_JSONP_FETCH_TIMEOUT_MS=38e3;function handleBlockedAccountResponse(json){if(json&&typeof json.error==="string"&&/blocked from the dashboard/i.test(json.error))if(!window.__accountBlockedHandled){window.__accountBlockedHandled=true;showToast(json.error);if(typeof window.__dashboardSignOut==="function")window.__dashboardSignOut()}return json}async function fetchSheetTransport(url,timeouts){const directMs=timeouts&&timeouts.directMs||DIRECT_FETCH_TIMEOUT_MS;const jsonpMs=timeouts&&timeouts.jsonpMs||JSONP_FETCH_TIMEOUT_MS;const oneShot=!isSafeToRetry(url);if(oneShot){if(learnedTransport==="jsonp")return handleBlockedAccountResponse(await fetchJSONP(url,jsonpMs));return handleBlockedAccountResponse(await fetchDirect(url,directMs));}if(learnedTransport==="jsonp")try{return handleBlockedAccountResponse(await fetchJSONP(url,jsonpMs))}catch(err){/* Never let a stale JSONP choice become sticky. Safe reads can fall back to direct. */setLearnedTransport(null);try{const d=await fetchDirect(url,directMs);setLearnedTransport("direct");return handleBlockedAccountResponse(d)}catch(directErr){if(err&&err.isTimeout&&directErr&&directErr.isTimeout)throw err;throw directErr}}if(learnedTransport==="direct"){const fastDirectMs=timeouts&&timeouts.directMs?directMs:Math.min(directMs,FAST_PATH_DIRECT_TIMEOUT_MS);try{return handleBlockedAccountResponse(await fetchDirect(url,fastDirectMs))}catch(err){setLearnedTransport(null);const d=await fetchJSONP(url,jsonpMs);setLearnedTransport("jsonp");return handleBlockedAccountResponse(d)}}try{const data=await fetchDirect(url,directMs);setLearnedTransport("direct");return handleBlockedAccountResponse(data)}catch(directErr){try{const data=await fetchJSONP(url,jsonpMs);setLearnedTransport("jsonp");return handleBlockedAccountResponse(data)}catch(jsonpErr){if(jsonpErr&&jsonpErr.isTimeout)throw directErr;throw jsonpErr}}}const BACKEND_IDLE_WAKE_MS=3*60*1e3;const BACKEND_PING_TIMEOUT_MS=8e3;const RETRY_DELAY_MS=1500;const lastBackendOkAtByBase={};const wakePromiseByBase={};function backendBaseOf(url){return String(url).split("?")[0]}function backendActionOf(url){const m=/[?&]action=([^&]+)/.exec(url);return m?decodeURIComponent(m[1]):""}function isSafeToRetry(url){const a=backendActionOf(url);const nonIdempotent={saveAssignment:1,saveHighlight:1,saveAuditorRemark:1,deleteAuditorRemark:1,saveEmergencyAuditor:1,saveEmergencyRotation:1,updateOverallData:1,blockAccount:1,unblockAccount:1,forceSignOutAccount:1,signOutDevice:1,signOutAllOtherDevices:1,signOutAccountDevice:1,removeDevice:1,removeAccountDevice:1,saveAnalysisState:1,aiAssistantChat:1,driveCreateFolder:1,driveRename:1,driveMove:1,driveCopy:1,driveTrash:1,driveDownloadProxy:1};if(nonIdempotent[a])return false;if(a==="saveAuditorRemark"&&!/[?&]rowIndex=\d/.test(url))return false;return true}function friendlyNetworkError(err,retried){const msg=String(err&&err.message||err||"");if(/timed out|JSONP|failed to load|Failed to fetch|NetworkError|Load failed/i.test(msg))return new Error("The server is slow to answer right now (it may have been asleep). "+(retried?"We already tried again. ":"")+"Please try again in a moment.");return err}function markBackendOk(url){lastBackendOkAtByBase[backendBaseOf(url)]=Date.now()}function wakeBackendIfIdle(url){const base=backendBaseOf(url);if(base!==defaultAppsScriptUrl)return Promise.resolve();if(backendActionOf(url)==="ping")return Promise.resolve();const last=lastBackendOkAtByBase[base]||0;if(last&&Date.now()-last<BACKEND_IDLE_WAKE_MS)return Promise.resolve();if(wakePromiseByBase[base])return wakePromiseByBase[base];wakePromiseByBase[base]=async function(){try{const pingUrl=base+"?action=ping&t="+Date.now();await fetchSheetTransport(pingUrl,{directMs:BACKEND_PING_TIMEOUT_MS,jsonpMs:BACKEND_PING_TIMEOUT_MS});lastBackendOkAtByBase[base]=Date.now()}catch(e){console.warn("[wake] ping failed (continuing anyway):",e&&e.message?e.message:e)}finally{setTimeout(function(){delete wakePromiseByBase[base]},0)}}();return wakePromiseByBase[base]}window.wakeBackendNow=function(){return wakeBackendIfIdle(defaultAppsScriptUrl+"?action=x")};window.__lastInputAt=Date.now();["pointerdown","keydown","touchstart","wheel","scroll"].forEach(function(ev){window.addEventListener(ev,function(){window.__lastInputAt=Date.now()},{passive:true,capture:true})});window.__deviceIdle=function(ms){return Date.now()-window.__lastInputAt>(ms||18e4)};const BG_ACTIONS={health:1,dataVersion:1,heartbeat:1,getAnalysisState:1,myDevicesBundle:1};const BG_MAX_CONCURRENT=3;let bgActive=0;const bgWaiters=[];function bgAcquire(){if(bgActive<BG_MAX_CONCURRENT){bgActive++;return Promise.resolve()}return new Promise(function(resolve){bgWaiters.push(resolve)})}function bgRelease(){const next=bgWaiters.shift();if(next)next();else bgActive=Math.max(0,bgActive-1)}async function fetchSheetOnce(url,timeouts){if(!BG_ACTIONS[backendActionOf(url)])return fetchSheetOnceCore_(url,timeouts);await bgAcquire();try{return await fetchSheetOnceCore_(url,timeouts)}finally{bgRelease()}}async function fetchSheetOnceCore_(url,timeouts){
+const LEARNED_TRANSPORT_KEY="auditDashboard_learnedTransport_v2";const LEARNED_TRANSPORT_TTL_MS=10*60*1e3;let learnedTransport=function(){try{const raw=localStorage.getItem(LEARNED_TRANSPORT_KEY);if(!raw)return null;if(raw==="direct"||raw==="jsonp")return null;const parsed=JSON.parse(raw);if(!parsed||parsed.v!=="direct"&&parsed.v!=="jsonp")return null;if(!parsed.ts||Date.now()-parsed.ts>LEARNED_TRANSPORT_TTL_MS)return null;return parsed.v}catch(e){return null}}();function setLearnedTransport(v){learnedTransport=v;try{if(v)localStorage.setItem(LEARNED_TRANSPORT_KEY,JSON.stringify({v:v,ts:Date.now()}));else localStorage.removeItem(LEARNED_TRANSPORT_KEY)}catch(e){}}const DIRECT_FETCH_TIMEOUT_MS=18e3;const JSONP_FETCH_TIMEOUT_MS=2e4;const FAST_PATH_DIRECT_TIMEOUT_MS=8e3;const HEAVY_DIRECT_FETCH_TIMEOUT_MS=55e3;const HEAVY_JSONP_FETCH_TIMEOUT_MS=58e3;const AUTOLOAD_DIRECT_FETCH_TIMEOUT_MS=35e3;const AUTOLOAD_JSONP_FETCH_TIMEOUT_MS=38e3;function handleBlockedAccountResponse(json){if(json&&typeof json.error==="string"&&/blocked from the dashboard/i.test(json.error))if(!window.__accountBlockedHandled){window.__accountBlockedHandled=true;showToast(json.error);if(typeof window.__dashboardSignOut==="function")window.__dashboardSignOut()}return json}async function fetchSheetTransport(url,timeouts){const directMs=timeouts&&timeouts.directMs||DIRECT_FETCH_TIMEOUT_MS;const jsonpMs=timeouts&&timeouts.jsonpMs||JSONP_FETCH_TIMEOUT_MS;const oneShot=!isSafeToRetry(url);if(oneShot){if(learnedTransport==="jsonp")return handleBlockedAccountResponse(await fetchJSONP(url,jsonpMs));return handleBlockedAccountResponse(await fetchDirect(url,directMs));}if(learnedTransport==="jsonp")try{return handleBlockedAccountResponse(await fetchJSONP(url,jsonpMs))}catch(err){/* Never let a stale JSONP choice become sticky. Safe reads can fall back to direct. */setLearnedTransport(null);try{const d=await fetchDirect(url,directMs);setLearnedTransport("direct");return handleBlockedAccountResponse(d)}catch(directErr){if(err&&err.isTimeout&&directErr&&directErr.isTimeout)throw err;throw directErr}}if(learnedTransport==="direct"){const fastDirectMs=timeouts&&timeouts.directMs?directMs:Math.min(directMs,FAST_PATH_DIRECT_TIMEOUT_MS);try{return handleBlockedAccountResponse(await fetchDirect(url,fastDirectMs))}catch(err){setLearnedTransport(null);const d=await fetchJSONP(url,jsonpMs);setLearnedTransport("jsonp");return handleBlockedAccountResponse(d)}}try{const data=await fetchDirect(url,directMs);setLearnedTransport("direct");return handleBlockedAccountResponse(data)}catch(directErr){try{const data=await fetchJSONP(url,jsonpMs);setLearnedTransport("jsonp");return handleBlockedAccountResponse(data)}catch(jsonpErr){if(jsonpErr&&jsonpErr.isTimeout)throw directErr;throw jsonpErr}}}const BACKEND_IDLE_WAKE_MS=3*60*1e3;const BACKEND_PING_TIMEOUT_MS=8e3;const RETRY_DELAY_MS=1500;const lastBackendOkAtByBase={};const wakePromiseByBase={};function backendBaseOf(url){return String(url).split("?")[0]}function backendActionOf(url){const m=/[?&]action=([^&]+)/.exec(url);return m?decodeURIComponent(m[1]):""}function isSafeToRetry(url){const a=backendActionOf(url);const nonIdempotent={archiveBackup:1,saveAssignment:1,saveHighlight:1,saveAuditorRemark:1,deleteAuditorRemark:1,saveEmergencyAuditor:1,saveEmergencyRotation:1,updateOverallData:1,blockAccount:1,unblockAccount:1,forceSignOutAccount:1,signOutDevice:1,signOutAllOtherDevices:1,signOutAccountDevice:1,removeDevice:1,removeAccountDevice:1,saveAnalysisState:1,aiAssistantChat:1,driveCreateFolder:1,driveRename:1,driveMove:1,driveCopy:1,driveTrash:1,driveDownloadProxy:1};if(nonIdempotent[a])return false;if(a==="saveAuditorRemark"&&!/[?&]rowIndex=\d/.test(url))return false;return true}function friendlyNetworkError(err,retried){const msg=String(err&&err.message||err||"");if(/timed out|JSONP|failed to load|Failed to fetch|NetworkError|Load failed/i.test(msg))return new Error("The server is slow to answer right now (it may have been asleep). "+(retried?"We already tried again. ":"")+"Please try again in a moment.");return err}function markBackendOk(url){lastBackendOkAtByBase[backendBaseOf(url)]=Date.now()}function wakeBackendIfIdle(url){const base=backendBaseOf(url);if(base!==defaultAppsScriptUrl)return Promise.resolve();if(backendActionOf(url)==="ping")return Promise.resolve();const last=lastBackendOkAtByBase[base]||0;if(last&&Date.now()-last<BACKEND_IDLE_WAKE_MS)return Promise.resolve();if(wakePromiseByBase[base])return wakePromiseByBase[base];wakePromiseByBase[base]=async function(){try{const pingUrl=base+"?action=ping&t="+Date.now();await fetchSheetTransport(pingUrl,{directMs:BACKEND_PING_TIMEOUT_MS,jsonpMs:BACKEND_PING_TIMEOUT_MS});lastBackendOkAtByBase[base]=Date.now()}catch(e){console.warn("[wake] ping failed (continuing anyway):",e&&e.message?e.message:e)}finally{setTimeout(function(){delete wakePromiseByBase[base]},0)}}();return wakePromiseByBase[base]}window.wakeBackendNow=function(){return wakeBackendIfIdle(defaultAppsScriptUrl+"?action=x")};window.__lastInputAt=Date.now();["pointerdown","keydown","touchstart","wheel","scroll"].forEach(function(ev){window.addEventListener(ev,function(){window.__lastInputAt=Date.now()},{passive:true,capture:true})});window.__deviceIdle=function(ms){return Date.now()-window.__lastInputAt>(ms||18e4)};const BG_ACTIONS={health:1,dataVersion:1,heartbeat:1,getAnalysisState:1,myDevicesBundle:1};const BG_MAX_CONCURRENT=3;let bgActive=0;const bgWaiters=[];function bgAcquire(){if(bgActive<BG_MAX_CONCURRENT){bgActive++;return Promise.resolve()}return new Promise(function(resolve){bgWaiters.push(resolve)})}function bgRelease(){const next=bgWaiters.shift();if(next)next();else bgActive=Math.max(0,bgActive-1)}async function fetchSheetOnce(url,timeouts){if(!BG_ACTIONS[backendActionOf(url)])return fetchSheetOnceCore_(url,timeouts);await bgAcquire();try{return await fetchSheetOnceCore_(url,timeouts)}finally{bgRelease()}}async function fetchSheetOnceCore_(url,timeouts){
   /* A transport timeout means direct + JSONP already consumed the request
      timeout budget. Retrying the whole pair creates 30–80 s "failed 2x"
      waits and can turn one backend slowdown into a request stampede. Retry
@@ -12853,4 +12932,257 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   document.body.appendChild(b);requestAnimationFrame(raf);
 })();
 </script>
+
+<script id="dashboard-year-history-client">
+(function(){
+  "use strict";
+  var state = {
+    open: false, year: 2026, snapshots: [], snapshotId: "", activeSheet: "",
+    cache: Object.create(null), rows: [], page: 0, pageSize: 50, loading: false,
+    search: "", previousBodyOverflow: ""
+  };
+  var SHEET_LABELS = {
+    "AUDIT DATA (FINAL)": "Audit Schedule & Branch Data",
+    "AUDIT ROTATION (FINAL)": "Audit Rotation",
+    "AUDITORS EMERGENCY": "Emergency Auditor History",
+    "DASHBOARDDATA": "Dashboard Metrics",
+    "AUDIT REPORT": "Recent Audit Reports",
+    "AUDIT FINDINGS": "Audit Findings",
+    "OVERALL DATA": "Overall Data",
+    "RECENT ACTIVITY": "Recent Activity Log (latest 200)"
+  };
+  function byId(id){ return document.getElementById(id); }
+  function escapeHtml(value){
+    return String(value == null ? "" : value).replace(/[&<>"']/g,function(ch){
+      return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch];
+    });
+  }
+  function apiBase(){
+    var base = "";
+    try { if (typeof defaultAppsScriptUrl !== "undefined" && defaultAppsScriptUrl) base = String(defaultAppsScriptUrl); } catch(e) {}
+    if (!base) base = String(window.defaultAppsScriptUrl || "");
+    return base;
+  }
+  async function archiveRequest(action, fields){
+    var base = apiBase();
+    if (!base) throw new Error("The Apps Script endpoint is missing from this page.");
+    if (typeof window.getCurrentIdToken !== "function") throw new Error("Your sign-in session is unavailable. Reload the dashboard and sign in again.");
+    var token = String(await window.getCurrentIdToken() || "");
+    if (!token) throw new Error("Your sign-in session has expired. Please sign in again.");
+    var params = new URLSearchParams();
+    params.set("action", action);
+    params.set("idToken", token);
+    Object.keys(fields || {}).forEach(function(key){ params.set(key, String(fields[key] == null ? "" : fields[key])); });
+    var url = base + (base.indexOf("?") >= 0 ? "&" : "?") + params.toString();
+    if (typeof fetchSheetOnce !== "function") throw new Error("The secure dashboard request helper is unavailable. Reload the latest dashboard.");
+    var result = await fetchSheetOnce(url, {directMs:60000, jsonpMs:60000});
+    if (!result || typeof result !== "object") throw new Error("The history service returned an invalid response.");
+    if (result.error) throw new Error(String(result.error));
+    return result;
+  }
+  function notify(message, type){
+    if (typeof window.showToast === "function") window.showToast(message, type || "info");
+    else window.alert(message);
+  }
+  function closeSideMenu(){
+    var close = byId("closeMenuBtn");
+    if (close) close.click();
+  }
+  function clearArchiveView(message){
+    byId("dashboardHistoryTabs").innerHTML = "";
+    byId("dashboardHistoryMeta").textContent = "";
+    byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>' + escapeHtml(message || "No saved backup found") + '</strong>Click the Backup button to create a snapshot of the current dashboard data.</div></div>';
+    byId("dashboardHistorySearch").value = "";
+  }
+  function snapshotKey(snapshotId, sheetName){ return state.year + "|" + snapshotId + "|" + sheetName; }
+  function formattedDate(value){
+    if (!value) return "Unknown date";
+    var date = new Date(value);
+    return isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  }
+  function renderSnapshotOptions(){
+    var select = byId("dashboardHistorySnapshotSelect");
+    if (!state.snapshots.length){
+      select.innerHTML = '<option value="">No saved backups</option>';
+      select.disabled = true;
+      return;
+    }
+    select.disabled = false;
+    select.innerHTML = state.snapshots.map(function(item){
+      var label = formattedDate(item.timestamp) + " · " + (item.backedUpBy || "Unknown user");
+      return '<option value="' + escapeHtml(item.snapshotId) + '">' + escapeHtml(label) + '</option>';
+    }).join("");
+    select.value = state.snapshotId;
+  }
+  function selectedSnapshot(){
+    return state.snapshots.find(function(item){ return item.snapshotId === state.snapshotId; }) || null;
+  }
+  function renderHistoryTabs(){
+    var snap = selectedSnapshot();
+    var tabs = byId("dashboardHistoryTabs");
+    if (!snap || !Array.isArray(snap.sheets) || !snap.sheets.length){ tabs.innerHTML = ""; return; }
+    tabs.innerHTML = snap.sheets.map(function(name){
+      var active = name === state.activeSheet;
+      var label = SHEET_LABELS[name] || name;
+      return '<button type="button" data-history-sheet="' + escapeHtml(name) + '" class="' + (active ? "active" : "") + '">' + escapeHtml(label) + '</button>';
+    }).join("");
+    tabs.querySelectorAll("[data-history-sheet]").forEach(function(button){
+      button.addEventListener("click",function(){ loadDashboardHistorySheet(button.getAttribute("data-history-sheet")); });
+    });
+  }
+  function selectDashboardHistorySnapshot(snapshotId){
+    state.snapshotId = String(snapshotId || "");
+    state.cache = Object.create(null);
+    state.rows = [];
+    state.page = 0;
+    state.activeSheet = "";
+    state.search = "";
+    byId("dashboardHistorySearch").value = "";
+    var snap = selectedSnapshot();
+    renderSnapshotOptions();
+    if (!snap){ clearArchiveView("No saved backups found for " + state.year); return; }
+    state.activeSheet = (snap.sheets || [])[0] || "";
+    byId("dashboardHistoryMeta").textContent = formattedDate(snap.timestamp) + " · " + (snap.backedUpBy || "Unknown user");
+    renderHistoryTabs();
+    if (state.activeSheet) loadDashboardHistorySheet(state.activeSheet);
+    else clearArchiveView("No source sheets in this backup");
+  }
+  window.selectDashboardHistorySnapshot = selectDashboardHistorySnapshot;
+  async function loadDashboardHistorySheet(sheetName){
+    if (!state.open || !state.snapshotId || !sheetName) return;
+    state.activeSheet = String(sheetName);
+    state.page = 0;
+    state.search = byId("dashboardHistorySearch").value || "";
+    renderHistoryTabs();
+    var cacheKey = snapshotKey(state.snapshotId, state.activeSheet);
+    if (Object.prototype.hasOwnProperty.call(state.cache, cacheKey)){
+      state.rows = state.cache[cacheKey];
+      renderDashboardHistoryTable();
+      return;
+    }
+    state.loading = true;
+    byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>Loading snapshot data…</strong>' + escapeHtml(SHEET_LABELS[sheetName] || sheetName) + '</div></div>';
+    try {
+      var result = await archiveRequest("archiveRead", {year:state.year, snapshotId:state.snapshotId, sheetName:state.activeSheet});
+      if (!state.open || result.snapshotId !== state.snapshotId || result.sheetName !== state.activeSheet) return;
+      state.rows = Array.isArray(result.rows) ? result.rows : [];
+      state.cache[cacheKey] = state.rows;
+      renderDashboardHistoryTable();
+    } catch(err){
+      byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>Could not load this section</strong>' + escapeHtml(err && err.message ? err.message : "Please try again.") + '</div></div>';
+    } finally { state.loading = false; }
+  }
+  window.loadDashboardHistorySheet = loadDashboardHistorySheet;
+  function columnLabel(index){
+    var out = ""; var n = index + 1;
+    while (n > 0){ var rem = (n - 1) % 26; out = String.fromCharCode(65 + rem) + out; n = Math.floor((n - 1) / 26); }
+    return out;
+  }
+  function renderDashboardHistoryTable(){
+    if (!state.open) return;
+    var rows = Array.isArray(state.rows) ? state.rows : [];
+    var search = String(byId("dashboardHistorySearch").value || "").trim().toLowerCase();
+    state.search = search;
+    var filtered = rows.map(function(row,index){ return {row:Array.isArray(row)?row:[], index:index}; });
+    if (search) filtered = filtered.filter(function(item){ return item.row.join(" ").toLowerCase().indexOf(search) >= 0; });
+    var maxCols = rows.reduce(function(max,row){ return Math.max(max,Array.isArray(row)?row.length:0); },0);
+    if (!rows.length){ byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>This sheet has no saved rows</strong>The selected snapshot did not contain any data in this section.</div></div>'; return; }
+    var pageCount = Math.max(1,Math.ceil(filtered.length/state.pageSize));
+    state.page = Math.max(0,Math.min(state.page,pageCount-1));
+    var start = state.page * state.pageSize;
+    var pageRows = filtered.slice(start,start+state.pageSize);
+    var headers = '<th>Row</th>';
+    for (var c=0;c<maxCols;c++) headers += '<th>' + columnLabel(c) + '</th>';
+    var body = pageRows.map(function(item){
+      var cells = '<td>' + (item.index+1) + '</td>';
+      for (var c=0;c<maxCols;c++) cells += '<td>' + escapeHtml(item.row[c] == null ? "" : item.row[c]) + '</td>';
+      return '<tr>' + cells + '</tr>';
+    }).join("");
+    var from = filtered.length ? start + 1 : 0;
+    var to = Math.min(start + state.pageSize, filtered.length);
+    var label = (SHEET_LABELS[state.activeSheet] || state.activeSheet) + " · " + rows.length + " rows × " + maxCols + " columns";
+    byId("dashboardHistoryContent").innerHTML =
+      '<div class="text-[10px] font-bold text-slate-500 mb-2">' + escapeHtml(label) + '</div>' +
+      (filtered.length ? '<div id="dashboardHistoryTableWrap"><table id="dashboardHistoryTable"><thead><tr>' + headers + '</tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="dh-state"><div><strong>No matching rows</strong>Try another search term.</div></div>') +
+      '<div id="dashboardHistoryPager"><span>Showing ' + from + '–' + to + ' of ' + filtered.length + (search ? ' matching rows' : ' rows') + '</span>' +
+      '<div class="flex items-center gap-2"><button type="button" onclick="changeDashboardHistoryPage(-1)" ' + (state.page <= 0 ? 'disabled' : '') + '>Previous</button><span>Page ' + (state.page+1) + ' of ' + pageCount + '</span><button type="button" onclick="changeDashboardHistoryPage(1)" ' + (state.page >= pageCount-1 ? 'disabled' : '') + '>Next</button></div></div>';
+  }
+  window.renderDashboardHistoryTable = renderDashboardHistoryTable;
+  window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
+  async function openDashboardHistory(year){
+    closeSideMenu();
+    state.year = Number(year);
+    state.open = true;
+    state.snapshots = [];
+    state.snapshotId = "";
+    state.activeSheet = "";
+    state.cache = Object.create(null);
+    state.rows = [];
+    state.page = 0;
+    state.search = "";
+    state.previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    var modal = byId("dashboardHistoryModal");
+    modal.classList.remove("hidden");
+    modal.setAttribute("aria-hidden","false");
+    byId("dashboardHistoryTitle").textContent = "Dashboard History · " + state.year;
+    byId("dashboardHistorySearch").value = "";
+    byId("dashboardHistorySnapshotSelect").innerHTML = '<option value="">Loading backups…</option>';
+    byId("dashboardHistorySnapshotSelect").disabled = true;
+    clearArchiveView("Loading saved backups…");
+    try {
+      var result = await archiveRequest("archiveList", {year:state.year});
+      if (!state.open || Number(result.year) !== state.year) return;
+      state.snapshots = Array.isArray(result.snapshots) ? result.snapshots : [];
+      renderSnapshotOptions();
+      if (!state.snapshots.length){ clearArchiveView("No saved backups for " + state.year); return; }
+      selectDashboardHistorySnapshot(state.snapshots[0].snapshotId);
+    } catch(err){
+      clearArchiveView("Could not load history: " + (err && err.message ? err.message : "Please try again."));
+    }
+  }
+  window.openDashboardHistory = openDashboardHistory;
+  window.closeDashboardHistory = function(){
+    var modal = byId("dashboardHistoryModal");
+    if (!state.open) { modal.classList.add("hidden"); return; }
+    state.open = false;
+    modal.classList.add("hidden");
+    modal.setAttribute("aria-hidden","true");
+    document.body.style.overflow = state.previousBodyOverflow || "";
+  };
+  window.createDashboardBackup = async function(){
+    var button = byId("backupDataBtn");
+    if (button && button.disabled) return;
+    if (button){ button.disabled = true; button.setAttribute("aria-busy","true"); }
+    var original = button ? button.innerHTML : "";
+    if (button) button.innerHTML = '<span class="inline-flex items-center gap-1.5"><svg class="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"></path></svg><span>Backing up…</span></span>';
+    notify("Creating a full dashboard backup…", "loading");
+    try {
+      var result = await archiveRequest("archiveBackup", {});
+      var sheetNames = Array.isArray(result.sheets) ? result.sheets.length : 0;
+      var message = "Backup saved to " + result.historySheet + ". " + sheetNames + " source sheets were captured.";
+      if (Array.isArray(result.missingSheets) && result.missingSheets.length) message += " Missing tabs: " + result.missingSheets.join(", ") + ".";
+      notify(message, "success");
+      if (state.open && Number(state.year) === Number(result.year)) {
+        var refreshed = await archiveRequest("archiveList", {year:state.year});
+        if (state.open && Number(refreshed.year) === Number(state.year)) {
+          state.snapshots = Array.isArray(refreshed.snapshots) ? refreshed.snapshots : [];
+          renderSnapshotOptions();
+          if (state.snapshots.length) selectDashboardHistorySnapshot(state.snapshots[0].snapshotId);
+        }
+      }
+    } catch(err){
+      notify("Backup failed: " + (err && err.message ? err.message : "Please try again."), "error");
+    } finally {
+      if (button){ button.disabled = false; button.removeAttribute("aria-busy"); button.innerHTML = original; }
+    }
+  };
+  document.addEventListener("keydown",function(event){
+    if (event.key === "Escape" && state.open){ event.preventDefault(); window.closeDashboardHistory(); }
+  });
+  var modal = byId("dashboardHistoryModal");
+  if (modal) modal.addEventListener("click",function(event){ if (event.target === modal) window.closeDashboardHistory(); });
+})();
+</script>
+
 </body></html>
