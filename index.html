@@ -2310,6 +2310,9 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
     #dashboardHistoryModal .dh-select,#dashboardHistoryModal .dh-search{min-height:36px;border:1px solid #dbe3ef;border-radius:9px;background:#fff;padding:7px 10px;color:#1e293b;font-size:12px;font-weight:600;outline:none}
     #dashboardHistoryModal .dh-select{flex:1 1 320px;min-width:180px;max-width:560px}
     #dashboardHistoryModal .dh-search{flex:1 1 180px;min-width:140px}
+    #dashboardHistoryModal .dh-backup{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:0;border-radius:9px;background:#0f2547;color:#fff;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+    #dashboardHistoryModal .dh-backup:hover{background:#1d3f8f}
+    #dashboardHistoryModal .dh-backup:disabled{opacity:.55;cursor:not-allowed}
     #dashboardHistoryModal .dh-meta{font-size:10px;font-weight:700;color:#64748b}
     #dashboardHistoryTabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:10px 16px 8px;border-bottom:1px solid #edf0f5;flex-shrink:0}
     #dashboardHistoryTabs button{flex:0 0 auto;border:1px solid #dbe3ef;border-radius:999px;background:#fff;color:#536179;padding:7px 11px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}
@@ -2334,20 +2337,21 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
     <div id="dashboardHistoryCard">
       <div class="dh-head">
         <div class="min-w-0">
-          <div class="dh-title" id="dashboardHistoryTitle">Dashboard History · 2026</div>
+          <div class="dh-title" id="dashboardHistoryTitle">Dashboard History</div>
           <div class="dh-subtitle">Saved snapshots are read-only. Live dashboard data is not changed.</div>
         </div>
         <button type="button" class="dh-close" onclick="closeDashboardHistory()" aria-label="Close history">×</button>
       </div>
       <div class="dh-controls">
-        <select id="dashboardHistorySnapshotSelect" class="dh-select" aria-label="Select backup snapshot" onchange="selectDashboardHistorySnapshot(this.value)">
+        <button id="dashboardHistoryBackupBtn" type="button" class="dh-backup" onclick="createDashboardBackup()" title="Back up all dashboard source sheets" aria-label="Back up dashboard data"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg><span>Backup</span></button>
+        <select id="dashboardHistorySnapshotSelect" class="dh-select" aria-label="Select backup" onchange="selectDashboardHistorySnapshot(this.value)">
           <option value="">No saved backups</option>
         </select>
         <input id="dashboardHistorySearch" class="dh-search" type="search" placeholder="Search this snapshot…" oninput="renderDashboardHistoryTable()" aria-label="Search snapshot data">
         <span id="dashboardHistoryMeta" class="dh-meta"></span>
       </div>
       <div id="dashboardHistoryTabs" aria-label="Snapshot data sections"></div>
-      <div id="dashboardHistoryContent"><div class="dh-state"><div><strong>Select a year</strong>Choose a year from the History Archive menu.</div></div></div>
+      <div id="dashboardHistoryContent"><div class="dh-state"><div><strong>Loading backups…</strong>Saved backups will appear here.</div></div></div>
     </div>
   </section>
 
@@ -2503,10 +2507,6 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
             <span class="text-[11px] font-semibold normal-case whitespace-nowrap">Updating&hellip;</span>
           </span>
         </button>
-        <button id="backupDataBtn" type="button" onclick="createDashboardBackup()" title="Back up all dashboard source sheets" aria-label="Back up dashboard data" class="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-white/15 text-white/90 hover:text-white hover:bg-white/10 active:scale-95 transition-all duration-150 text-[11px] sm:text-sm font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path><path d="M4 7a8 8 0 0 1 14-3"></path></svg>
-          <span>Backup</span>
-        </button>
         <button id="authLogoutBtn" type="button" title="Log out" aria-label="Log out" class="hidden items-center gap-1.5 ml-1 pl-3 py-2 pr-2.5 border-l border-white/15 text-white/60 hover:text-white active:scale-95 cursor-pointer transition-colors duration-150 text-sm font-medium whitespace-nowrap">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" x2="12" y1="2" y2="12"></line></svg>
           <span id="authLogoutEmail" class="hidden"></span>
@@ -2587,22 +2587,14 @@ html body main.dash-container #section-overview + .grid{margin-top:12px !importa
       </details>
       <details class="side-menu-group-details" open>
         <summary class="side-menu-group-summary">
-          <span class="side-menu-group-title">History Archive</span>
-          <span class="side-menu-group-count">3</span>
+          <span class="side-menu-group-title">History</span>
+          <span class="side-menu-group-count">1</span>
           <svg class="side-menu-group-chevron" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
         </summary>
         <div class="menu-tile-grid">
-          <div role="button" tabindex="0" onclick="openDashboardHistory(2025)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2025);}" class="menu-tile cursor-pointer select-none">
-            <span class="menu-tile-icon" style="background:rgba(37,99,235,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-royalBlue shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
-            <span class="menu-tile-label">2025 History</span>
-          </div>
-          <div role="button" tabindex="0" onclick="openDashboardHistory(2026)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2026);}" class="menu-tile cursor-pointer select-none">
+          <div role="button" tabindex="0" onclick="openDashboardHistory()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory();}" class="menu-tile cursor-pointer select-none">
             <span class="menu-tile-icon" style="background:rgba(5,150,105,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-accentEmerald shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
-            <span class="menu-tile-label">2026 History</span>
-          </div>
-          <div role="button" tabindex="0" onclick="openDashboardHistory(2027)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardHistory(2027);}" class="menu-tile cursor-pointer select-none">
-            <span class="menu-tile-icon" style="background:rgba(217,119,6,0.10);"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-accentAmber shrink-0"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path><path d="M8 14h3M8 17h6"></path></svg></span>
-            <span class="menu-tile-label">2027 History</span>
+            <span class="menu-tile-label">History</span>
           </div>
         </div>
       </details>
@@ -12937,7 +12929,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 (function(){
   "use strict";
   var state = {
-    open: false, year: 2026, snapshots: [], snapshotId: "", activeSheet: "",
+    open: false, snapshots: [], snapshotId: "", activeSheet: "",
     cache: Object.create(null), rows: [], page: 0, pageSize: 50, loading: false,
     search: "", previousBodyOverflow: ""
   };
@@ -12994,7 +12986,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>' + escapeHtml(message || "No saved backup found") + '</strong>Click the Backup button to create a snapshot of the current dashboard data.</div></div>';
     byId("dashboardHistorySearch").value = "";
   }
-  function snapshotKey(snapshotId, sheetName){ return state.year + "|" + snapshotId + "|" + sheetName; }
+  function snapshotKey(snapshotId, sheetName){ var sn = selectedSnapshot(); return (sn ? sn.year : "") + "|" + snapshotId + "|" + sheetName; }
   function formattedDate(value){
     if (!value) return "Unknown date";
     var date = new Date(value);
@@ -13040,7 +13032,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     byId("dashboardHistorySearch").value = "";
     var snap = selectedSnapshot();
     renderSnapshotOptions();
-    if (!snap){ clearArchiveView("No saved backups found for " + state.year); return; }
+    if (!snap){ clearArchiveView("No saved backups found"); return; }
     state.activeSheet = (snap.sheets || [])[0] || "";
     byId("dashboardHistoryMeta").textContent = formattedDate(snap.timestamp) + " · " + (snap.backedUpBy || "Unknown user");
     renderHistoryTabs();
@@ -13063,7 +13055,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     state.loading = true;
     byId("dashboardHistoryContent").innerHTML = '<div class="dh-state"><div><strong>Loading snapshot data…</strong>' + escapeHtml(SHEET_LABELS[sheetName] || sheetName) + '</div></div>';
     try {
-      var result = await archiveRequest("archiveRead", {year:state.year, snapshotId:state.snapshotId, sheetName:state.activeSheet});
+      var result = await archiveRequest("archiveRead", {year:(selectedSnapshot()||{}).year, snapshotId:state.snapshotId, sheetName:state.activeSheet});
       if (!state.open || result.snapshotId !== state.snapshotId || result.sheetName !== state.activeSheet) return;
       state.rows = Array.isArray(result.rows) ? result.rows : [];
       state.cache[cacheKey] = state.rows;
@@ -13109,9 +13101,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   window.renderDashboardHistoryTable = renderDashboardHistoryTable;
   window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
-  async function openDashboardHistory(year){
+  async function openDashboardHistory(){
     closeSideMenu();
-    state.year = Number(year);
     state.open = true;
     state.snapshots = [];
     state.snapshotId = "";
@@ -13125,17 +13116,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var modal = byId("dashboardHistoryModal");
     modal.classList.remove("hidden");
     modal.setAttribute("aria-hidden","false");
-    byId("dashboardHistoryTitle").textContent = "Dashboard History · " + state.year;
     byId("dashboardHistorySearch").value = "";
     byId("dashboardHistorySnapshotSelect").innerHTML = '<option value="">Loading backups…</option>';
     byId("dashboardHistorySnapshotSelect").disabled = true;
     clearArchiveView("Loading saved backups…");
     try {
-      var result = await archiveRequest("archiveList", {year:state.year});
-      if (!state.open || Number(result.year) !== state.year) return;
+      var result = await archiveRequest("archiveList", {});
+      if (!state.open) return;
       state.snapshots = Array.isArray(result.snapshots) ? result.snapshots : [];
       renderSnapshotOptions();
-      if (!state.snapshots.length){ clearArchiveView("No saved backups for " + state.year); return; }
+      if (!state.snapshots.length){ clearArchiveView("No saved backups yet"); return; }
       selectDashboardHistorySnapshot(state.snapshots[0].snapshotId);
     } catch(err){
       clearArchiveView("Could not load history: " + (err && err.message ? err.message : "Please try again."));
@@ -13151,7 +13141,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     document.body.style.overflow = state.previousBodyOverflow || "";
   };
   window.createDashboardBackup = async function(){
-    var button = byId("backupDataBtn");
+    var button = byId("dashboardHistoryBackupBtn");
     if (button && button.disabled) return;
     if (button){ button.disabled = true; button.setAttribute("aria-busy","true"); }
     var original = button ? button.innerHTML : "";
@@ -13163,9 +13153,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       var message = "Backup saved to " + result.historySheet + ". " + sheetNames + " source sheets were captured.";
       if (Array.isArray(result.missingSheets) && result.missingSheets.length) message += " Missing tabs: " + result.missingSheets.join(", ") + ".";
       notify(message, "success");
-      if (state.open && Number(state.year) === Number(result.year)) {
-        var refreshed = await archiveRequest("archiveList", {year:state.year});
-        if (state.open && Number(refreshed.year) === Number(state.year)) {
+      if (state.open) {
+        var refreshed = await archiveRequest("archiveList", {});
+        if (state.open) {
           state.snapshots = Array.isArray(refreshed.snapshots) ? refreshed.snapshots : [];
           renderSnapshotOptions();
           if (state.snapshots.length) selectDashboardHistorySnapshot(state.snapshots[0].snapshotId);
