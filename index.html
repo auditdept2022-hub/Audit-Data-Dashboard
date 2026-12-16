@@ -12970,7 +12970,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   "use strict";
   var state = {
     open: false, year: null, layout: null, layoutRows: null, snapshots: [], snapshotId: "", activeSheet: "",
-    cache: Object.create(null), rows: [], page: 0, pageSize: 50, loading: false,
+    cache: Object.create(null), rows: [], page: 0, pageSize:1e9, loading: false,
     search: "", previousBodyOverflow: ""
   };
   var SHEET_LABELS = {
@@ -13099,7 +13099,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
   function selectDashboardHistorySnapshot(snapshotId){
     state.snapshotId = String(snapshotId || "");
-    state.cache = Object.create(null);
     state.rows = [];
     state.page = 0;
     state.activeSheet = "";
@@ -13319,6 +13318,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         if (NUM_RE.test(value)) numberCount++; else textCount++;
         if (headerWords.test(value)) keywordCount++;
       });
+      if (numberCount > values.length / 2) continue; // mostly numbers: a data row, not a heading
       var following = 0;
       for (var j=i+1;j<Math.min(rows.length,i+5);j++) if (countFilled(rows[j]) >= 2) following++;
       var fillRatio = maxCols ? values.length / maxCols : 0;
@@ -13343,6 +13343,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var data = [];
     for (var k=hdr+1;k<rows.length;k++){
       if (countFilled(rows[k]) === 0) continue;
+      if (countFilled(rows[k]) === 1 && rows[k].map(cellText).join("") === "0") continue;
       data.push(rows[k]);
     }
     var head = hdr >= 0 && Array.isArray(rows[hdr]) ? rows[hdr] : [];
@@ -13389,10 +13390,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       var cells = "", i = 0;
       while (i < L.cols.length){
         var column = L.cols[i], value = cellText(group[column]), j = i + 1;
-        // Merge only repeated, non-empty headings. Blank cells stay one column
-        // wide so they cannot create oversized empty spaces in the table.
-        if (value && column !== L.sticky){
-          while (j < L.cols.length && L.cols[j] !== L.sticky && cellText(group[L.cols[j]]) === value) j++;
+        // Merged sheet headings arrive as one value followed by blanks: span them
+        // until the next heading at this level or above starts.
+        if (column !== L.sticky){
+          while (j < L.cols.length && L.cols[j] !== L.sticky){
+            var next = L.cols[j];
+            var starts = L.groups.slice(0, groupIndex).some(function(g){ var t = cellText(g[next]); return t && t !== cellText(g[L.cols[j-1]]); });
+            var nextValue = cellText(group[next]);
+            if (starts || (nextValue && nextValue !== value) || (!value && nextValue)) break;
+            j++;
+          }
         }
         var cls = "dh-gh" + (column === L.sticky ? " dh-stick" : "");
         cells += '<th class="' + cls + '" colspan="' + (j-i) + '" style="top:' + (groupIndex * G) + 'px">' + escapeHtml(value) + '</th>';
@@ -13418,20 +13425,39 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     var note = state.activeSheet === "RECENT ACTIVITY"
       ? 'Activity dates use Philippine time. Details are shown in a readable format; the original archive remains unchanged.'
       : 'Use search to narrow this section. Copy and download include all matching records, not only this page.';
-    var sheetHead = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheethead-left"><div class="dh-sheettitle-row"><div class="dh-sheettitle">' + sheetTitle + '</div><div class="dh-stats"><span class="dh-stat"><strong>' + L.data.length.toLocaleString() + '</strong> total rows</span><span class="dh-stat"><strong>' + L.cols.length + '</strong> columns</span><span class="dh-stat"><strong>' + filtered.length.toLocaleString() + '</strong> matching</span></div></div><div class="dh-note">' + note + '</div></div><div class="dh-actions"><button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy all matching records as tab-separated data for Google Sheets" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download all matching records in this History section as a CSV file" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div></div>';
+    var sheetHead = '<div class="dh-sheethead"><div class="dh-sheethead-top"><div class="dh-sheethead-left"><div class="dh-sheettitle-row"><div class="dh-sheettitle">' + sheetTitle + '</div></div></div><div class="dh-actions"><button type="button" class="dh-copy" onclick="copyDashboardHistoryToSheets()" title="Copy all matching records as tab-separated data for Google Sheets" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>Copy to Sheets</button><button type="button" class="dh-download" onclick="downloadDashboardHistoryCsv()" title="Download all matching records in this History section as a CSV file" ' + (filtered.length ? '' : 'disabled') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 17v3h14v-3"></path></svg>Download CSV</button></div></div></div>';
     var tableOrEmpty = filtered.length
       ? '<div id="dashboardHistoryTableWrap" role="region" aria-label="' + sheetTitle + ' records" tabindex="0"><table id="dashboardHistoryTable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>'
       : '<div class="dh-state"><div class="dh-state-card"><div class="dh-state-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg></div><strong>No matching records</strong>Try a shorter search term or clear the search field.</div></div>';
     var pager = filtered.length
-      ? '<div id="dashboardHistoryPager"><span>Showing ' + from.toLocaleString() + '–' + to.toLocaleString() + ' of ' + filtered.length.toLocaleString() + (search ? ' matching records' : ' records') + '</span><div class="dh-page-controls"><button type="button" onclick="changeDashboardHistoryPage(-1)" ' + (state.page <= 0 ? 'disabled' : '') + '>Previous</button><span class="dh-page-label">Page ' + (state.page+1) + ' of ' + pageCount + '</span><button type="button" onclick="changeDashboardHistoryPage(1)" ' + (state.page >= pageCount-1 ? 'disabled' : '') + '>Next</button></div></div>'
+      ? '<div id="dashboardHistoryPager"><span>' + (search ? filtered.length.toLocaleString() + ' of ' + L.data.length.toLocaleString() + ' records match' : 'All ' + L.data.length.toLocaleString() + ' records shown') + '</span></div>'
       : '';
     content.innerHTML = sheetHead + tableOrEmpty + pager;
   }
   window.renderDashboardHistoryTable = renderDashboardHistoryTable;
   window.changeDashboardHistoryPage = function(delta){ state.page += Number(delta || 0); renderDashboardHistoryTable(); };
+  async function reopenDashboardHistory(){
+    state.previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    var modal = byId("dashboardHistoryModal");
+    modal.classList.remove("hidden");
+    modal.setAttribute("aria-hidden","false");
+    // Finish a section that was still loading when the window was closed.
+    if (state.activeSheet && !Object.prototype.hasOwnProperty.call(state.cache, snapshotKey(state.snapshotId, state.activeSheet))) loadDashboardHistorySheet(state.activeSheet);
+    var ids = function(list){ return (list || []).map(function(item){ return item.snapshotId; }).join("|"); };
+    try {
+      var result = await archiveRequest("archiveList", {});
+      if (state.open && ids(result.snapshots) !== ids(state.snapshots)) applySnapshotList(result.snapshots, "");
+    } catch(err){
+      // Do not keep showing saved data if access can no longer be confirmed.
+      state.snapshots = []; state.snapshotId = ""; state.activeSheet = ""; state.rows = []; state.cache = Object.create(null);
+      clearArchiveView("Could not load history: " + (err && err.message ? err.message : "Please try again."));
+    }
+  }
   async function openDashboardHistory(){
     closeSideMenu();
     state.open = true;
+    if (state.snapshots.length){ reopenDashboardHistory(); return; }
     state.snapshots = [];
     state.snapshotId = "";
     state.activeSheet = "";
@@ -13501,4 +13527,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 })();
 </script>
 
+<style id="dh-clean">
+#dashboardHistoryModal{padding:8px!important}
+#dashboardHistoryCard{width:100%!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:none!important}
+#dashboardHistoryMeta{display:none!important}
+#dashboardHistoryTabs{padding-top:8px!important;padding-bottom:8px!important}
+#dashboardHistoryContent .dh-sheethead{padding-top:8px!important;padding-bottom:8px!important}
+#dashboardHistoryTable th,#dashboardHistoryTable td{min-width:72px;padding:6px 12px!important;border-right:1px solid #e3eaf4}
+#dashboardHistoryTable thead th{height:28px!important;box-sizing:border-box;white-space:nowrap;text-align:center!important}
+#dashboardHistoryTable tbody tr:nth-child(even) td{background:#f6f9fd}
+#dashboardHistoryTable tbody tr:hover td{background:#e8f0fb}
+#dashboardHistoryPager{padding-top:6px!important;padding-bottom:6px!important}
+</style>
 </body></html>
